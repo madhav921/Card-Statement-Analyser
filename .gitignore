@@ -56,6 +56,9 @@ temp_*.log
 temp_*.txt
 build_output.txt
 
+# Local sibling repository clone
+stmtforge-cards-db/
+
 # Local diagnostic / debug scripts in project root or scripts/
 diag*.py
 scripts/_diag_check.py
