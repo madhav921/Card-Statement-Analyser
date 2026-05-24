@@ -46,6 +46,16 @@ StmtForge includes a **Streamlit analytics dashboard** with interactive charts, 
 
 </div>
 
+### Card Optimizer
+
+The **Card Optimizer** page provides advanced credit card selection intelligence:
+
+- **Scope selector** — filter by All Market Cards, My Cards Only, or a custom selection
+- **Card recommendations** — rank all cards by net annual value against your actual spend profile
+- **Spend Profile with per-transaction advice** — for every debit transaction, see which of your cards and which market card earns the most rewards
+- **N-card portfolio** — use the slider to pick the number of cards (1–8); a greedy algorithm finds the combination that maximises combined net annual rewards while minimising overlap
+- **Simulator** — adjust hypothetical spend amounts category-by-category and watch rankings update live
+
 ---
 
 ## Key Features
@@ -57,12 +67,30 @@ StmtForge includes a **Streamlit analytics dashboard** with interactive charts, 
 | **Hybrid extraction pipeline** | Deterministic → table → OCR → local LLM fallback chain |
 | **Local LLM via Ollama** | Qwen / Mistral / Llama3 for unstructured statement parsing |
 | **Gmail auto-fetch** | Read-only OAuth2 — downloads statement PDFs from Gmail automatically |
+| **User card registry** | Auto-detects your cards from transaction history and stores them in `user_cards` DB table |
+| **Per-transaction card advisor** | For each debit transaction, shows which of your cards and which market card earns the most |
+| **N-card portfolio optimizer** | Greedy algorithm finds the optimal set of N cards that maximise combined annual rewards |
+| **Scope selector** | Card Optimizer supports All Market Cards / My Cards Only / Custom Selection scopes |
 | **Multi-card tracking** | Track spend across multiple cards and banks |
 | **Auto-categorization** | Rule-based merchant classification (Shopping, Food, Travel, EMI, etc.) |
 | **Transaction deduplication** | Hash-based dedup with incremental processing |
 | **Streamlit dashboard** | Interactive Plotly charts, sidebar filters, CSV export |
 | **Privacy-first design** | PII redacted from logs, HMAC pseudonymization, DPDP-aligned |
 | **CLI interface** | `stmtforge run`, `stmtforge dashboard`, `stmtforge init` |
+
+---
+
+## Public Card Rules Database
+
+StmtForge now uses a separate, public rules repository for card benefits data:
+
+- Repository: https://github.com/madhav921/stmtforge-cards-db
+- Purpose: transparent, versioned, community-contributable card rules
+- Runtime model: local-first snapshot sync into the user environment, then fully offline evaluation
+
+Core engine releases and rules-data releases are intentionally decoupled so card updates can ship faster than package updates.
+
+See architecture blueprint: `docs/PRODUCTION_ARCHITECTURE.md`
 
 ---
 
@@ -170,7 +198,9 @@ PDF → Unlock → Bank Parser → Table Extraction → OCR → LLM → Validate
 3. **Fallback Chain** — Table extraction (pdfplumber) → Layout text → OCR (Tesseract) → Local LLM (Ollama)
 4. **Validation** — Date normalization, amount bounds, dedup, confidence scoring
 5. **Categorization** — Rule-based merchant → category mapping
-6. **Storage** — SQLite with transaction-level deduplication and incremental processing
+6. **Storage** — SQLite with 6 tables: `transactions`, `statements_metadata`, `user_cards`, `gmail_messages`, `extraction_log`, `pipeline_state`
+7. **User Card Registry** — `user_cards` table auto-populated from transaction history; maps card name fragments to 29 YAML card definitions
+8. **Card Optimizer** — `CardAdvisor` and `best_n_card_combo` consume the `user_cards` registry for scope-aware recommendations
 
 ---
 
@@ -235,13 +265,25 @@ stmt-forge/
 │   ├── hybrid_pipeline.py   # Hybrid extraction engine
 │   ├── parsers/             # 9 bank parsers + generic + categorizer
 │   ├── dashboard/           # Streamlit analytics app
+│   │   ├── app.py           # Main dashboard (Analytics, Statements, Parse PDF)
+│   │   └── pages/
+│   │       └── 2_Card_Optimizer.py  # Card Optimizer with scope selector, N-card portfolio
 │   ├── pdf_processing/      # PDF unlock & text extraction
 │   ├── llm/                 # Ollama client & prompts
 │   ├── gmail/               # Gmail OAuth & fetcher
-│   ├── database/            # SQLite layer
+│   ├── database/            # SQLite layer (user_cards table, sync methods)
+│   ├── suggestor/           # Card recommendation engine
+│   │   ├── card_db.py       # 29-card YAML database loader
+│   │   ├── card_advisor.py  # Per-transaction best-card advisor (CardAdvisor)
+│   │   ├── optimizer.py     # rank_cards + best_n_card_combo (greedy N-card portfolio)
+│   │   ├── spend_vector.py  # SpendVector builder from DB transactions
+│   │   └── report.py        # HTML report exporter
 │   ├── validator/           # Transaction validation
 │   └── utils/               # Config, logging, privacy, hashing
-├── tests/                   # Test suite
+├── data/
+│   ├── cards/               # 29 YAML card definition files
+│   └── ccanalyser.db        # SQLite DB (transactions, user_cards, metadata)
+├── tests/                   # Test suite (80 tests)
 ├── pyproject.toml           # Build config
 └── README.md
 ```

@@ -289,6 +289,28 @@ def main():
     """, unsafe_allow_html=True)
     st.sidebar.markdown("---")
 
+    # ── User card registry ────────────────────────────────────────
+    try:
+        from stmtforge.suggestor.card_db import CardDB as _CardDB
+        _card_db = _CardDB()
+        _synced = db.sync_user_cards_from_transactions(card_db_cards=_card_db.all_cards())
+        _user_cards = db.get_user_cards(active_only=True)
+        if _user_cards:
+            st.sidebar.markdown(
+                f'<div style="font-size:0.72rem; color:#64748b; text-transform:uppercase; '
+                f'letter-spacing:0.05em; margin-bottom:4px;">🪪 MY CARDS ({len(_user_cards)})</div>',
+                unsafe_allow_html=True,
+            )
+            for _uc in _user_cards:
+                st.sidebar.caption(f"✦ {_uc['card_name']}")
+        if st.sidebar.button("🔄 Sync Card Registry", width='stretch', help="Re-detect your cards from transaction history"):
+            db.sync_user_cards_from_transactions(card_db_cards=_card_db.all_cards())
+            st.sidebar.success(f"Synced {len(db.get_user_cards())} cards")
+    except Exception:  # noqa: BLE001
+        pass
+
+    st.sidebar.markdown("---")
+
     summary = db.get_summary()
 
     # ── Always show tabs (Parse PDF works even with empty DB) ────
@@ -341,50 +363,58 @@ def main():
     cards = db.get_cards()
     card_names = db.get_card_names()
 
-    # Date range
-    st.sidebar.subheader("📅 Date Range")
+    # ── Quick Period selector ─────────────────────────────────────
     date_min = date_anchors["transaction_min_date"] or summary["date_range"]["start"] or "2024-06-01"
-
-    date_to_options = {
-        "Latest statement end date": (
-            date_anchors["latest_statement_end_date"]
-            or date_anchors["latest_statement_received_date"]
-            or date_anchors["current_date"]
-        ),
-        "Latest statement received date": (
-            date_anchors["latest_statement_received_date"]
-            or date_anchors["current_date"]
-        ),
-        "Current date": date_anchors["current_date"],
-    }
-    selected_to_anchor = st.sidebar.selectbox(
-        "To date basis",
-        options=list(date_to_options.keys()),
-        index=0,
+    _anchor_max = (
+        date_anchors["latest_statement_end_date"]
+        or date_anchors["latest_statement_received_date"]
+        or date_anchors["current_date"]
     )
-    date_max = date_to_options[selected_to_anchor]
+    date_max_dt = datetime.strptime(_anchor_max, "%Y-%m-%d")
+    date_min_dt = datetime.strptime(date_min, "%Y-%m-%d")
 
-    # Default "from" to 2 years before the selected end date so we don't
-    # show decade-old rows caused by bad date parsing.
-    date_max_dt = datetime.strptime(date_max, "%Y-%m-%d")
-    date_default_from = max(
-        date_max_dt - timedelta(days=730),
-        datetime.strptime(date_min, "%Y-%m-%d"),
+    st.sidebar.subheader("⏱️ Period")
+    quick_period = st.sidebar.radio(
+        "quick_period_radio",
+        ["30d", "3m", "6m", "1y", "All time", "Custom"],
+        index=2,
+        horizontal=True,
+        label_visibility="collapsed",
     )
 
-    col1, col2 = st.sidebar.columns(2)
-    date_from = col1.date_input(
-        "From",
-        value=date_default_from,
-        min_value=datetime.strptime(date_min, "%Y-%m-%d"),
-        max_value=date_max_dt,
-    )
-    date_to = col2.date_input(
-        "To",
-        value=date_max_dt,
-        min_value=datetime.strptime(date_min, "%Y-%m-%d"),
-        max_value=date_max_dt,
-    )
+    if quick_period == "Custom":
+        date_default_from = max(date_max_dt - timedelta(days=730), date_min_dt)
+        _to_opts = {
+            "Latest statement end": _anchor_max,
+            "Current date": date_anchors["current_date"],
+        }
+        selected_to_anchor = st.sidebar.selectbox("To date", list(_to_opts.keys()), index=0)
+        date_max = _to_opts[selected_to_anchor]
+        date_max_dt = datetime.strptime(date_max, "%Y-%m-%d")
+        _c1, _c2 = st.sidebar.columns(2)
+        date_from = _c1.date_input(
+            "From",
+            value=date_default_from,
+            min_value=date_min_dt,
+            max_value=date_max_dt,
+        )
+        date_to = _c2.date_input(
+            "To",
+            value=date_max_dt,
+            min_value=date_min_dt,
+            max_value=date_max_dt,
+        )
+    elif quick_period == "All time":
+        selected_to_anchor = "All time"
+        date_from = date_min_dt.date()
+        date_to = date_max_dt.date()
+    else:
+        selected_to_anchor = quick_period
+        _days_map = {"30d": 30, "3m": 90, "6m": 180, "1y": 365}
+        date_from = (date_max_dt - timedelta(days=_days_map[quick_period])).date()
+        date_to = date_max_dt.date()
+
+    st.sidebar.markdown("---")
 
     # Bank filter
     st.sidebar.subheader("🏦 Bank")
@@ -401,26 +431,16 @@ def main():
     st.sidebar.subheader("🏷️ Category")
     selected_categories = st.sidebar.multiselect("Select categories", categories, default=categories)
 
-    # Amount range
-    st.sidebar.subheader("💰 Amount Range")
-    amount_col1, amount_col2 = st.sidebar.columns(2)
-    amount_min = amount_col1.number_input("Min", min_value=0.0, value=0.0, step=100.0)
-    amount_max = amount_col2.number_input("Max", min_value=0.0, value=0.0, step=100.0)
-
-    # Search
-    st.sidebar.subheader("🔍 Search")
-    search_query = st.sidebar.text_input("Search merchant/description")
-
-    # Card last-4 filter
-    if cards:
-        st.sidebar.subheader("🔢 Card Last 4")
-        selected_card = st.sidebar.selectbox("Card (last 4 digits)", ["All"] + cards)
-    else:
-        selected_card = "All"
-
-    # Transaction type
-    st.sidebar.subheader("📊 Type")
-    txn_type = st.sidebar.radio("Transaction type", ["All", "Debit", "Credit"], horizontal=True)
+    # Secondary filters (collapsed to reduce sidebar clutter)
+    with st.sidebar.expander("🔧 More Filters", expanded=False):
+        amount_min = st.number_input("Min amount (₹)", min_value=0.0, value=0.0, step=100.0)
+        amount_max = st.number_input("Max amount (₹)", min_value=0.0, value=0.0, step=100.0)
+        search_query = st.text_input("🔍 Search description")
+        selected_card = (
+            st.selectbox("🔢 Card last 4", ["All"] + cards)
+            if cards else "All"
+        )
+        txn_type = st.radio("📊 Type", ["All", "Debit", "Credit"], horizontal=True)
 
     # Build filters
     filters = {
@@ -451,6 +471,19 @@ def main():
         for k, v in filters.items()
     }
     df = load_transactions(db, tuple(sorted(hashable_filters.items())))
+
+    # ── Sidebar quick stats ───────────────────────────────────────
+    if not df.empty:
+        _sb_spend = df[df["type"] == "debit"]["amount"].sum()
+        st.sidebar.markdown(f"""
+        <div style="padding:10px 12px; background:#0f172a; border-radius:8px;
+                    border:1px solid #334155; text-align:center; margin-top:4px;">
+            <div style="color:#64748b; font-size:0.68rem; text-transform:uppercase;
+                        letter-spacing:0.05em; margin-bottom:4px;">CURRENT VIEW</div>
+            <div style="color:#f1f5f9; font-size:1.05rem; font-weight:700;">{len(df):,} transactions</div>
+            <div style="color:#0ea5e9; font-size:0.88rem; font-weight:600;">{format_inr(_sb_spend)} spend</div>
+        </div>
+        """, unsafe_allow_html=True)
 
     current_filter_signature = str({
         "date_from": filters.get("date_from"),
@@ -488,12 +521,135 @@ def main():
     # ── Main Content ─────────────────────────────────────────────
     with tab_analytics:
         _render_analytics(df)
+        _render_recurring(db)
 
     with tab_statements:
         _render_statements(db)
 
     with tab_stmt_analysis:
         _render_monthly_analysis(db)
+
+
+# ── Insight helpers ───────────────────────────────────────────────────────────
+
+def _compute_insights(debits: "pd.DataFrame") -> list:
+    """Return auto-generated insight strings from filtered debit data."""
+    insights = []
+    if debits.empty or "month" not in debits.columns:
+        return insights
+
+    months_sorted = sorted(debits["month"].unique())
+
+    # ── MoM overall and category changes ─────────────────────────
+    if len(months_sorted) >= 2:
+        curr_m = months_sorted[-1]
+        prev_m = months_sorted[-2]
+        cm_debits = debits[debits["month"] == curr_m]
+        pm_debits = debits[debits["month"] == prev_m]
+        cm_total = cm_debits["amount"].sum()
+        pm_total = pm_debits["amount"].sum()
+
+        if pm_total > 0:
+            pct = (cm_total - pm_total) / pm_total * 100
+            arrow = "📈" if pct > 0 else "📉"
+            direction = "higher" if pct > 0 else "lower"
+            insights.append(
+                f"{arrow} **{abs(pct):.0f}% {direction}** this month vs last  \n"
+                f"{format_inr(cm_total)} in {curr_m} vs {format_inr(pm_total)} in {prev_m}"
+            )
+
+        # Top growing / shrinking category
+        cm_cat = cm_debits.groupby("category")["amount"].sum()
+        pm_cat = pm_debits.groupby("category")["amount"].sum()
+        changes = []
+        for cat in set(cm_cat.index) & set(pm_cat.index):
+            cv, pv = float(cm_cat.get(cat, 0)), float(pm_cat.get(cat, 0))
+            if pv > 500 and cv > 500:
+                changes.append((cat, (cv - pv) / pv * 100, cv, pv))
+
+        if changes:
+            changes.sort(key=lambda x: x[1], reverse=True)
+            top = changes[0]
+            if top[1] > 20:
+                insights.append(
+                    f"📈 **{top[0]}** up **{top[1]:+.0f}%** this month  \n"
+                    f"{format_inr(top[2])} vs {format_inr(top[3])} last month"
+                )
+            bot = changes[-1]
+            if bot[1] < -20:
+                insights.append(
+                    f"📉 **{bot[0]}** down **{abs(bot[1]):.0f}%** this month  \n"
+                    f"{format_inr(bot[2])} vs {format_inr(bot[3])} last month"
+                )
+
+    # ── Peak spend month ──────────────────────────────────────────
+    monthly = debits.groupby("month")["amount"].sum()
+    peak_m = monthly.idxmax()
+    peak_v = monthly.max()
+    if len(months_sorted) >= 2 and peak_m == months_sorted[-1]:
+        insights.append(
+            f"🔝 This month ({peak_m}) is your **peak spend** in the selected period  \n"
+            f"{format_inr(peak_v)}"
+        )
+
+    # ── Largest single transaction ────────────────────────────────
+    top_txn = debits.nlargest(1, "amount")
+    if not top_txn.empty:
+        row = top_txn.iloc[0]
+        desc = str(row.get("description", "")).strip()[:42]
+        insights.append(
+            f"💸 Largest transaction: **{desc}**  \n"
+            f"{format_inr(float(row['amount']))} on {str(row['date'])[:10]}"
+        )
+
+    # ── Category concentration ────────────────────────────────────
+    total = debits["amount"].sum()
+    if total > 0:
+        cat_totals = debits.groupby("category")["amount"].sum()
+        top_cat = cat_totals.idxmax()
+        top_pct = cat_totals.max() / total * 100
+        if top_pct > 35:
+            insights.append(
+                f"💡 **{top_cat}** is {top_pct:.0f}% of all spend — consider a card  \n"
+                f"optimised for this category ([Card Optimizer →](/Card_Optimizer))"
+            )
+
+    return insights[:5]
+
+
+# ── Recurring & subscriptions section ────────────────────────────────────────
+
+def _render_recurring(db) -> None:
+    """Show likely recurring / subscription transactions detected from the DB."""
+    st.markdown("---")
+    with st.expander("🔄 Recurring & Subscriptions", expanded=False):
+        try:
+            rec_df = db.get_recurring_candidates(months_back=6, min_months=3)
+        except Exception:
+            st.info("Recurring detection unavailable.")
+            return
+
+        if rec_df.empty:
+            st.info("No recurring transactions detected in the last 6 months. "
+                    "Import more statements to see patterns.")
+            return
+
+        rec_df = rec_df.copy()
+        rec_df["annual_est"] = rec_df["avg_amount"] * 12
+        rec_df = rec_df.sort_values("annual_est", ascending=False)
+
+        total_annual = rec_df["annual_est"].sum()
+        rc1, rc2, rc3 = st.columns(3)
+        rc1.metric("Recurring merchants detected", len(rec_df))
+        rc2.metric("Est. annual recurring spend", format_inr(total_annual))
+        rc3.metric("Avg per merchant/year", format_inr(total_annual / max(len(rec_df), 1)))
+
+        disp = rec_df[["description", "category", "month_count", "avg_amount", "annual_est", "last_date"]].copy()
+        disp.columns = ["Merchant", "Category", "Months Active", "Avg (₹)", "Est. Annual (₹)", "Last Seen"]
+        disp["Avg (₹)"] = disp["Avg (₹)"].apply(lambda x: f"₹{x:,.0f}")
+        disp["Est. Annual (₹)"] = disp["Est. Annual (₹)"].apply(lambda x: f"₹{x:,.0f}")
+        st.dataframe(disp, width='stretch', hide_index=True)
+        st.caption("Merchants appearing in 3+ distinct months in the last 6 months.")
 
 
 # ── Analytics tab renderer ────────────────────────────────────────────────────
@@ -522,13 +678,38 @@ def _render_analytics(df: "pd.DataFrame") -> None:
     top_category = debits.groupby("category")["amount"].sum().idxmax() if not debits.empty else "N/A"
     num_txns = len(df)
 
-    m1.metric("Total Spend", format_inr(total_spend), help="Sum of all debit transactions (purchases, EMIs, fees)")
-    m2.metric("Total Payments & Refunds", format_inr(total_credit), help="Sum of all credits: bill payments you made + merchant refunds/cashbacks. High value is expected — it means you paid your bills regularly.")
-    m3.metric("Outstanding Balance", format_inr(net_bill), help="Total Spend minus all Payments & Refunds. This is the approximate unpaid balance across all cards (typically just the latest statement cycle).")
+    # Month-over-month delta for total spend (latest month vs previous)
+    _mom_delta = None
+    if not debits.empty:
+        _mths = sorted(debits["month"].unique())
+        if len(_mths) >= 2:
+            _cm_spend = debits[debits["month"] == _mths[-1]]["amount"].sum()
+            _pm_spend = debits[debits["month"] == _mths[-2]]["amount"].sum()
+            if _pm_spend > 0:
+                _pct = (_cm_spend - _pm_spend) / _pm_spend * 100
+                _mom_delta = f"{_pct:+.0f}% vs {_mths[-2]}"
+
+    m1.metric(
+        "Total Spend", format_inr(total_spend),
+        delta=_mom_delta, delta_color="inverse",
+        help="Sum of all debit transactions. Delta compares the latest month vs the previous month.",
+    )
+    m2.metric("Total Credits", format_inr(total_credit), help="Sum of all credits: bill payments you made + merchant refunds/cashbacks. High value is expected — it means you paid your bills regularly.")
+    m3.metric("Net Balance", format_inr(net_bill), help="Total Spend minus all Payments & Refunds. This is the approximate unpaid balance across all cards (typically just the latest statement cycle).")
     m4.metric("Top Category", top_category)
-    m5.metric("Transactions", f"{num_txns:,}")
+    m5.metric("Avg Monthly Spend", format_inr(avg_monthly), help="Total spend ÷ number of months in the selected period.")
 
     st.markdown("---")
+
+    # ── Smart Insights ──────────────────────────────────────────────
+    _insights = _compute_insights(debits)
+    if _insights:
+        st.markdown('<div class="chart-title">💡 Smart Insights</div>', unsafe_allow_html=True)
+        _ins_cols = st.columns(min(len(_insights), 3))
+        for _i, _ins in enumerate(_insights):
+            with _ins_cols[_i % 3]:
+                st.info(_ins)
+        st.markdown("---")
 
     # ── Charts Row 1 ─────────────────────────────────────────────
     chart_col1, chart_col2 = st.columns(2)

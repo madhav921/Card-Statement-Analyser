@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stmtforge"
-version = "0.1.2"
+version = "1.0.0"
 description = "Parse credit card PDF statements from Indian banks (HDFC, ICICI, SBI, Axis, Kotak + 4 more) into structured data. Offline, privacy-first, with Streamlit dashboard."
 readme = "README.md"
 license = {text = "MIT"}
@@ -19,7 +19,7 @@ keywords = [
     "transaction-parser", "bank-statement",
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: End Users/Desktop",
     "Intended Audience :: Financial and Insurance Industry",
     "Operating System :: OS Independent",
@@ -79,6 +79,12 @@ Changelog = "https://github.com/madhav921/stmt-forge/releases"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+stmtforge = [
+    "data/cards/*.yaml",
+    "config_template.yaml",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

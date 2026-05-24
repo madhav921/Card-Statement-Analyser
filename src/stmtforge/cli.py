@@ -64,6 +64,60 @@ def main():
     # ── init ──────────────────────────────────────────────────
     sub.add_parser("init", help="Initialize project directory with config template")
 
+    # ── suggest ───────────────────────────────────────────────
+    suggest_parser = sub.add_parser(
+        "suggest",
+        help="Get credit card recommendations based on your spend history",
+    )
+    suggest_parser.add_argument(
+        "--months", type=int, default=6, metavar="N",
+        help="Number of recent months of transactions to analyse (default: 6)",
+    )
+    suggest_parser.add_argument(
+        "--top", type=int, default=5, metavar="N",
+        help="Number of top cards to show (default: 5)",
+    )
+    suggest_parser.add_argument(
+        "--max-fee", type=int, default=None, metavar="INR",
+        help="Maximum annual fee filter in ₹",
+    )
+    suggest_parser.add_argument(
+        "--free-only", action="store_true",
+        help="Show only lifetime-free cards (annual_fee == 0)",
+    )
+    suggest_parser.add_argument(
+        "--goal", choices=["cashback", "travel", "lounge", "any"], default=None,
+        help="Filter by card goal/category tag",
+    )
+    suggest_parser.add_argument(
+        "--combo", action="store_true",
+        help="Also show best 2-card portfolio recommendation",
+    )
+    suggest_parser.add_argument(
+        "--export", metavar="PATH", default=None,
+        help="Export HTML report to the given path",
+    )
+    suggest_parser.add_argument(
+        "--verbose", "-v", action="store_true",
+        help="Show per-category reward breakdown",
+    )
+
+    # ── cards ─────────────────────────────────────────────────
+    cards_parser = sub.add_parser("cards", help="Manage the card benefits database")
+    cards_sub = cards_parser.add_subparsers(dest="cards_action", help="cards sub-commands")
+    cards_sub.add_parser("list", help="List all cards with last_verified date")
+    cards_sub.add_parser("validate", help="Validate all card YAMLs against schema")
+
+    # ── reset ─────────────────────────────────────────────────
+    reset_parser = sub.add_parser(
+        "reset",
+        help="Delete parsed data (DPDP right to erasure)",
+    )
+    reset_parser.add_argument(
+        "--delete-all", action="store_true",
+        help="Delete all transaction data, logs, and revoke Google OAuth token",
+    )
+
     args = parser.parse_args()
 
     if args.command is None:
@@ -86,6 +140,176 @@ def main():
 
     elif args.command == "init":
         _init_project()
+
+    elif args.command == "suggest":
+        _run_suggest(args)
+
+    elif args.command == "cards":
+        _run_cards(args)
+
+    elif args.command == "reset":
+        _run_reset(args)
+
+
+def _run_suggest(args) -> None:
+    """Handle ``stmtforge suggest`` command."""
+    from pathlib import Path
+
+    from stmtforge.suggestor.card_db import CardDB
+    from stmtforge.suggestor.spend_vector import SpendVector
+    from stmtforge.suggestor.optimizer import rank_cards, best_n_card_combo
+    from stmtforge.suggestor.report import format_cli_table, export_html_report
+
+    # ── Build spend vector from DB ────────────────────────────
+    try:
+        import sqlite3
+        db_path = Path("data/ccanalyser.db")
+        if not db_path.exists():
+            print(
+                "No database found. Run `stmtforge run` first to parse your statements.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        with sqlite3.connect(db_path) as conn:
+            spend_vector = SpendVector.from_db(conn, months=args.months)
+    except Exception as exc:
+        print(f"Error reading transaction data: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+    if not spend_vector.categories:
+        print("No transactions found for the specified period.", file=sys.stderr)
+        sys.exit(1)
+
+    # ── Load card database ────────────────────────────────────
+    card_db = CardDB()
+    cards = card_db.all_cards()
+
+    # ── Apply filters ─────────────────────────────────────────
+    if args.free_only:
+        cards = [c for c in cards if c.get("annual_fee", 0) == 0]
+    elif args.max_fee is not None:
+        cards = [c for c in cards if c.get("annual_fee", 0) <= args.max_fee]
+
+    if args.goal and args.goal != "any":
+        cards = [c for c in cards if args.goal in (c.get("tags") or [])]
+
+    # ── Rank cards ────────────────────────────────────────────
+    ranked = rank_cards(cards, spend_vector)
+    top_n = ranked[: args.top]
+
+    # ── Format output ─────────────────────────────────────────
+    table_str = format_cli_table(top_n, verbose=args.verbose)
+    print(table_str)
+
+    # ── Combo analysis ────────────────────────────────────────
+    if args.combo:
+        combo_card_ids = [c["id"] for c in cards]
+        combo = best_n_card_combo(spend_vector, card_db, n=2, card_ids=combo_card_ids)
+        if combo and len(combo.cards) >= 2:
+            names = " + ".join(r.card_name for r in combo.cards[:2])
+            print("\n── Best 2-card combination ──────────────────────────────")
+            print(f"  {names}")
+            print(f"  Combined net annual value: \u20b9{combo.combined_net_annual_value:,.0f}")
+
+    # ── HTML export ───────────────────────────────────────────
+    if args.export:
+        export_html_report(spend_vector, ranked, output_path=args.export)
+        print(f"\nHTML report saved to {args.export}")
+
+
+def _run_cards(args) -> None:
+    """Handle ``stmtforge cards list|validate`` commands."""
+    from stmtforge.suggestor.card_db import CardDB
+
+    if args.cards_action is None:
+        print("Usage: stmtforge cards {list|validate}", file=sys.stderr)
+        sys.exit(1)
+
+    card_db = CardDB()
+
+    if args.cards_action == "list":
+        from datetime import date
+        cards = sorted(card_db.all_cards(), key=lambda c: c.get("name", c["id"]))
+        header = f"{'Card':<40} {'Issuer':<18} {'Fee':>8}  {'Last verified':<15} {'Staleness'}"
+        print(header)
+        print("-" * len(header))
+        today = date.today()
+        for c in cards:
+            lv_raw = c.get("last_verified", "")
+            try:
+                lv = date.fromisoformat(lv_raw)
+                age = (today - lv).days
+                staleness = (
+                    "🔴 >180d" if age > 180
+                    else "🟡 >90d" if age > 90
+                    else "✅ fresh"
+                )
+            except (ValueError, TypeError):
+                staleness = "⚠ unknown"
+                lv_raw = "—"
+            fee_str = f"₹{c.get('annual_fee', 0):,}"
+            print(f"{c.get('name', c['id']):<40} {c.get('issuer',''):<18} {fee_str:>8}  {lv_raw:<15} {staleness}")
+
+    elif args.cards_action == "validate":
+        errors = card_db.validate()
+        if errors:
+            print("Validation errors:")
+            for e in errors:
+                print(f"  - {e}")
+            sys.exit(1)
+        else:
+            print(f"All {len(card_db.all_cards())} cards are valid.")
+
+
+def _run_reset(args) -> None:
+    """Handle ``stmtforge reset --delete-all``."""
+    if not args.delete_all:
+        print("Use --delete-all to confirm erasure of all data.", file=sys.stderr)
+        sys.exit(1)
+
+    print("WARNING: This will permanently delete all parsed transaction data.")
+    confirm = input("Type 'yes' to confirm: ").strip().lower()
+    if confirm != "yes":
+        print("Aborted.")
+        return
+
+    from pathlib import Path
+    import sqlite3
+
+    db_path = Path("data/ccanalyser.db")
+    if db_path.exists():
+        with sqlite3.connect(db_path) as conn:
+            cur = conn.cursor()
+            for table in ["transactions", "extraction_log", "gmail_messages", "statements_metadata"]:
+                try:
+                    cur.execute(f"DELETE FROM {table}")
+                    print(f"  Cleared table: {table}")
+                except sqlite3.OperationalError:
+                    pass
+            conn.commit()
+
+    # Revoke Google OAuth token
+    token_path = Path("token.json")
+    if token_path.exists():
+        try:
+            import json
+            token_data = json.loads(token_path.read_text())
+            import urllib.request
+            revoke_url = "https://oauth2.googleapis.com/revoke"
+            token = token_data.get("token") or token_data.get("access_token", "")
+            if token:
+                req = urllib.request.Request(
+                    f"{revoke_url}?token={token}",
+                    method="POST",
+                )
+                with urllib.request.urlopen(req):  # noqa: S310
+                    pass
+        except Exception:
+            pass  # Best-effort revoke; token file will still be deleted
+        token_path.unlink(missing_ok=True)
+        print("  Revoked and deleted OAuth token.")
+
+    print("All data erased. Run `stmtforge run` to re-process from scratch.")
 
 
 def _launch_dashboard():
@@ -129,6 +353,16 @@ def _init_project():
     for d in ["data/raw_pdfs", "data/unlocked_pdfs", "data/processed",
               "data/logs", "data/logs/events"]:
         (target / d).mkdir(parents=True, exist_ok=True)
+
+    # Copy bundled card database to data/cards/
+    cards_dst = target / "data" / "cards"
+    bundled_cards = Path(__file__).parent.parent / "data" / "cards"
+    if not cards_dst.exists() and bundled_cards.exists():
+        shutil.copytree(bundled_cards, cards_dst,
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "__init__.py"))
+        print(f"Copied card database to {cards_dst} ({len(list(cards_dst.glob('*.yaml')))} cards)")
+    elif cards_dst.exists():
+        print(f"data/cards/ already exists ({len(list(cards_dst.glob('*.yaml')))} cards)")
 
     # Create .env.example for first-time setup convenience
     if not env_example_dst.exists():

@@ -107,6 +107,23 @@ class Database:
                     created_at TEXT DEFAULT (datetime('now'))
                 );
 
+                -- ── User-owned cards registry ────────────────────────────────────
+                -- Auto-populated from transaction card_name+bank data matched to YAML IDs.
+                -- Users can also manually add/remove entries.
+                CREATE TABLE IF NOT EXISTS user_cards (
+                    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    card_id     TEXT NOT NULL UNIQUE,   -- matches YAML id, e.g. "sbi_cashback"
+                    card_name   TEXT NOT NULL,          -- display name, e.g. "SBI Card Cashback"
+                    issuer      TEXT NOT NULL,          -- e.g. "SBI Card"
+                    card_last4  TEXT,                   -- last 4 digits if known
+                    first_seen_date TEXT,               -- earliest txn date for this card
+                    last_seen_date  TEXT,               -- most recent txn date for this card
+                    total_transactions INTEGER DEFAULT 0,
+                    is_active   INTEGER NOT NULL DEFAULT 1,  -- 1=active, 0=closed/removed
+                    added_at    TEXT DEFAULT (datetime('now')),
+                    notes       TEXT
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_txn_date ON transactions(date);
                 CREATE INDEX IF NOT EXISTS idx_txn_bank ON transactions(bank);
                 CREATE INDEX IF NOT EXISTS idx_txn_category ON transactions(category);
@@ -114,6 +131,7 @@ class Database:
                 CREATE INDEX IF NOT EXISTS idx_txn_file_hash ON transactions(file_hash);
                 CREATE INDEX IF NOT EXISTS idx_stmt_file_hash ON statements_metadata(file_hash);
                 CREATE INDEX IF NOT EXISTS idx_extlog_file_hash ON extraction_log(file_hash);
+                CREATE INDEX IF NOT EXISTS idx_user_cards_active ON user_cards(is_active);
             """)
 
             # Migration: add new columns if DB already exists
@@ -138,7 +156,7 @@ class Database:
 
     _ALLOWED_MIGRATE_TABLES = frozenset({
         "transactions", "statements_metadata", "gmail_messages",
-        "pipeline_state", "extraction_log",
+        "pipeline_state", "extraction_log", "user_cards",
     })
 
     def _migrate_add_column(self, conn, table: str, column: str, col_type: str):
@@ -321,7 +339,7 @@ class Database:
                 parsed_dates = pd.to_datetime(
                     [r[0] for r in period_end_rows],
                     errors="coerce",
-                    dayfirst=True,
+                    dayfirst=False,
                 )
                 parsed_dates = parsed_dates.dropna()
                 if not parsed_dates.empty:
@@ -433,6 +451,231 @@ class Database:
                 "SELECT DISTINCT card_name FROM transactions WHERE card_name IS NOT NULL ORDER BY card_name"
             ).fetchall()
         return [r[0] for r in rows]
+
+    def get_monthly_category_spend(self, months: int = 6) -> pd.DataFrame:
+        """Per-category spend per month for the last N months (debit only).
+
+        Returns a DataFrame with columns: month, category, total.
+        Useful for month-over-month category comparisons.
+        """
+        query = """
+            SELECT
+                strftime('%Y-%m', date) AS month,
+                category,
+                SUM(amount)             AS total
+            FROM transactions
+            WHERE type = 'debit'
+              AND date >= date('now', :delta)
+            GROUP BY month, category
+            ORDER BY month, total DESC
+        """
+        with self._get_conn() as conn:
+            return pd.read_sql_query(query, conn, params={"delta": f"-{months} months"})
+
+    def get_recurring_candidates(
+        self,
+        months_back: int = 6,
+        min_months: int = 3,
+    ) -> pd.DataFrame:
+        """Likely recurring / subscription transactions.
+
+        Groups debit transactions by description; keeps those that appear in
+        at least *min_months* distinct calendar months within the window.
+
+        Returns columns: description, category, month_count, avg_amount,
+                         min_amount, max_amount, last_date.
+        """
+        query = """
+            SELECT
+                description,
+                category,
+                COUNT(DISTINCT strftime('%Y-%m', date)) AS month_count,
+                ROUND(AVG(amount), 2)                   AS avg_amount,
+                ROUND(MIN(amount), 2)                   AS min_amount,
+                ROUND(MAX(amount), 2)                   AS max_amount,
+                MAX(date)                               AS last_date
+            FROM transactions
+            WHERE type = 'debit'
+              AND date >= date('now', :delta)
+            GROUP BY description
+            HAVING month_count >= :min_months
+            ORDER BY avg_amount DESC
+        """
+        with self._get_conn() as conn:
+            return pd.read_sql_query(
+                query, conn,
+                params={"delta": f"-{months_back} months", "min_months": min_months},
+            )
+
+    # ── User-cards registry methods ──────────────────────────────
+
+    # Canonical mapping: (normalized_card_name_fragment, bank_key) → YAML card_id
+    # Used by sync_user_cards_from_transactions to auto-detect which YAML IDs
+    # correspond to the user's actual cards.
+    _TXN_NAME_TO_CARD_ID: dict[tuple[str, str], str] = {
+        ("cashback", "sbi"):           "sbi_cashback",
+        ("elite", "sbi"):              "sbi_elite",
+        ("simplyclick", "sbi"):        "sbi_simplyclick",
+        ("bpcl", "sbi"):               "sbi_bpcl_octane",
+        ("swiggy", "hdfc"):            "hdfc_swiggy",
+        ("tata neu plus", "hdfc"):     "hdfc_tata_neu_plus",
+        ("infinia", "hdfc"):           "hdfc_infinia",
+        ("regalia", "hdfc"):           "hdfc_regalia",
+        ("millennia", "hdfc"):         "hdfc_millennia",
+        ("moneyback", "hdfc"):         "hdfc_moneyback_plus",
+        ("first select", "idfc_first"): "idfc_first_select",
+        ("first classic", "idfc_first"): "idfc_first_classic",
+        ("first wealth", "idfc_first"):  "idfc_first_wealth",
+        ("neo", "axis"):               "axis_neo",
+        ("neo rupay", "axis"):         "axis_neo",
+        ("ace", "axis"):               "axis_ace",
+        ("flipkart", "axis"):          "axis_flipkart",
+        ("magnus", "axis"):            "axis_magnus",
+        ("miles", "axis"):             "axis_miles_and_more",
+        ("edge", "csb"):               "csb_edge",
+        ("signet", "federal"):         "federal_signet",
+        ("scapia", "federal"):         "federal_scapia",
+        ("amazon pay", "icici"):       "icici_amazon_pay",
+        ("coral", "icici"):            "icici_coral",
+        ("sapphiro", "icici"):         "icici_sapphiro",
+        ("emeralde", "icici"):         "icici_emeralde",
+        ("811", "kotak"):              "kotak_811",
+        ("kiwi", "yes"):               "yes_kiwi",
+        ("mrcc", "amex"):              "amex_mrcc",
+        ("platinum travel", "amex"):   "amex_platinum_travel",
+    }
+
+    def sync_user_cards_from_transactions(
+        self,
+        card_db_cards: list[dict] | None = None,
+    ) -> int:
+        """Scan transactions and populate the user_cards registry.
+
+        Matches transaction (card_name, bank) pairs against the canonical
+        mapping table and any card definitions supplied via *card_db_cards*.
+        Existing rows are updated with fresh stats; new rows are inserted.
+
+        Parameters
+        ----------
+        card_db_cards:
+            Optional list of card dicts from CardDB.all_cards() so that
+            display names and issuers are kept in sync with the YAML files.
+
+        Returns
+        -------
+        int
+            Number of user_cards rows affected (inserted or updated).
+        """
+        # Build a quick lookup: card_id → (name, issuer) from YAML defs
+        yaml_meta: dict[str, tuple[str, str]] = {}
+        if card_db_cards:
+            for c in card_db_cards:
+                yaml_meta[c["id"]] = (c.get("name", c["id"]), c.get("issuer", ""))
+
+        with self._get_conn() as conn:
+            rows = conn.execute("""
+                SELECT
+                    LOWER(TRIM(card_name))  AS norm_name,
+                    LOWER(TRIM(bank))       AS norm_bank,
+                    card_last4,
+                    MIN(date)               AS first_seen,
+                    MAX(date)               AS last_seen,
+                    COUNT(*)                AS txn_count
+                FROM transactions
+                WHERE card_name IS NOT NULL AND TRIM(card_name) != ''
+                GROUP BY LOWER(TRIM(card_name)), LOWER(TRIM(bank)), card_last4
+            """).fetchall()
+
+        affected = 0
+        for r in rows:
+            norm_name: str = r["norm_name"] or ""
+            norm_bank: str = r["norm_bank"] or ""
+            card_last4 = r["card_last4"]
+
+            # Try exact then partial match against the mapping table
+            card_id: str | None = None
+            for (name_frag, bank_key), cid in self._TXN_NAME_TO_CARD_ID.items():
+                if bank_key == norm_bank and name_frag in norm_name:
+                    card_id = cid
+                    break
+
+            if not card_id:
+                continue  # No match found; skip this (card_name, bank) combo
+
+            display_name, issuer = yaml_meta.get(card_id, (norm_name.title(), norm_bank.upper()))
+
+            with self._get_conn() as conn:
+                conn.execute("""
+                    INSERT INTO user_cards
+                        (card_id, card_name, issuer, card_last4,
+                         first_seen_date, last_seen_date, total_transactions, is_active)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+                    ON CONFLICT(card_id) DO UPDATE SET
+                        card_name          = excluded.card_name,
+                        issuer             = excluded.issuer,
+                        card_last4         = COALESCE(excluded.card_last4, user_cards.card_last4),
+                        first_seen_date    = MIN(user_cards.first_seen_date, excluded.first_seen_date),
+                        last_seen_date     = MAX(user_cards.last_seen_date,  excluded.last_seen_date),
+                        total_transactions = excluded.total_transactions
+                """, (
+                    card_id, display_name, issuer, card_last4,
+                    r["first_seen"], r["last_seen"], r["txn_count"],
+                ))
+            affected += 1
+
+        logger.info(f"sync_user_cards_from_transactions: {affected} rows affected")
+        return affected
+
+    def get_user_cards(self, active_only: bool = True) -> list[dict]:
+        """Return the user's registered cards as a list of dicts.
+
+        Each dict has: card_id, card_name, issuer, card_last4,
+        first_seen_date, last_seen_date, total_transactions, is_active, notes.
+
+        Parameters
+        ----------
+        active_only:
+            If True (default), only return cards where is_active = 1.
+        """
+        query = "SELECT * FROM user_cards"
+        if active_only:
+            query += " WHERE is_active = 1"
+        query += " ORDER BY total_transactions DESC"
+        with self._get_conn() as conn:
+            rows = conn.execute(query).fetchall()
+        return [dict(r) for r in rows]
+
+    def upsert_user_card(
+        self,
+        card_id: str,
+        card_name: str,
+        issuer: str,
+        *,
+        card_last4: str | None = None,
+        notes: str | None = None,
+        is_active: bool = True,
+    ) -> None:
+        """Manually insert or update a user_cards entry.
+
+        Useful for adding a card that hasn't been parsed from statements yet,
+        or for marking a card as inactive/closed.
+        """
+        with self._get_conn() as conn:
+            conn.execute("""
+                INSERT INTO user_cards
+                    (card_id, card_name, issuer, card_last4, is_active, notes)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(card_id) DO UPDATE SET
+                    card_name  = excluded.card_name,
+                    issuer     = excluded.issuer,
+                    card_last4 = COALESCE(excluded.card_last4, user_cards.card_last4),
+                    is_active  = excluded.is_active,
+                    notes      = excluded.notes
+            """, (card_id, card_name, issuer, card_last4, int(is_active), notes))
+
+    def get_user_card_ids(self, active_only: bool = True) -> list[str]:
+        """Return a list of card_id strings for the user's cards."""
+        return [r["card_id"] for r in self.get_user_cards(active_only=active_only)]
 
     # ── Statement-level analysis methods ────────────────────────
 

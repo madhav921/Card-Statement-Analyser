@@ -43,6 +43,14 @@ convention.
 
 ## How to Contribute
 
+## Contribution Split
+
+- Core engine, parsers, CLI, dashboard, and runtime code: this repository
+- Card definitions and rules data: https://github.com/madhav921/stmtforge-cards-db
+
+If your change is only about card benefit values, caps, exclusions, lounge counts,
+or source links, open the PR in the cards-db repository.
+
 ### Reporting Bugs
 
 Open an issue with:
