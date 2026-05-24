@@ -6,9 +6,9 @@ from pathlib import Path
 from stmtforge.suggestor.card_db import CardDB
 
 
-# Resolve the workspace-root cards directory regardless of cwd during testing
-# __file__ is tests/test_suggestor/test_card_db.py  →  .parent×3 = workspace root
-CARDS_DIR = Path(__file__).parent.parent.parent / "data" / "cards"
+# Resolve the bundled package card directory so CI does not depend on a local
+# untracked data/cards checkout.
+CARDS_DIR = Path(__file__).parent.parent.parent / "src" / "stmtforge" / "data" / "cards"
 
 
 @pytest.fixture(scope="module")
@@ -21,7 +21,7 @@ def db():
 
 class TestCardDBLoad:
     def test_cards_dir_exists(self):
-        assert CARDS_DIR.exists(), f"data/cards/ not found at {CARDS_DIR}"
+        assert CARDS_DIR.exists(), f"Bundled cards not found at {CARDS_DIR}"
 
     def test_loads_at_least_ten_cards(self, db):
         assert db.count() >= 10, f"Expected ≥10 cards, got {db.count()}"
