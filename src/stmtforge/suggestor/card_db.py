@@ -21,6 +21,17 @@ def _bundled_cards_dir() -> Path:
     return Path(__file__).parent.parent / "data" / "cards"
 
 
+def _public_cards_dir() -> Path | None:
+    """Return the installed public cards-db package directory if available."""
+    try:
+        from stmtforge_cards_db import rules_path
+    except ImportError:
+        return None
+
+    cards_dir = rules_path() / "cards"
+    return cards_dir if cards_dir.exists() else None
+
+
 def _default_cards_dir() -> Path:
     """Resolve the cards directory.
 
@@ -28,7 +39,8 @@ def _default_cards_dir() -> Path:
       1. STMTFORGE_CARDS_DIR environment variable (explicit override)
       2. data/cards/ relative to STMTFORGE_PROJECT_DIR (if set)
       3. data/cards/ relative to current working directory
-      4. Cards bundled inside the installed package (fallback for pip installs)
+    4. Installed public stmtforge-cards-db package (preferred in releases)
+    5. Cards bundled inside the installed package (offline fallback)
     """
     env_override = os.getenv("STMTFORGE_CARDS_DIR", "").strip()
     if env_override:
@@ -41,6 +53,10 @@ def _default_cards_dir() -> Path:
     local = Path.cwd() / "data" / "cards"
     if local.exists():
         return local
+
+    public_cards = _public_cards_dir()
+    if public_cards is not None:
+        return public_cards
 
     bundled = _bundled_cards_dir()
     if bundled.exists():
@@ -70,7 +86,8 @@ class CardDB:
         ----------
         cards_dir:
             Path to the directory containing card YAML files.
-            Defaults to ``data/cards/`` relative to the project root.
+            Defaults to the active project ``data/cards/`` folder,
+            then the installed public cards-db package, then the bundled copy.
         """
         self._dir = Path(cards_dir) if cards_dir else _default_cards_dir()
         if not self._dir.exists():

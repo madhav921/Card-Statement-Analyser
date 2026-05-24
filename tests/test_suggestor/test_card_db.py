@@ -1,27 +1,22 @@
 """Tests for the card benefits database (Phase 1)."""
 
 import pytest
-from pathlib import Path
 
 from stmtforge.suggestor.card_db import CardDB
-
-
-# Resolve the bundled package card directory so CI does not depend on a local
-# untracked data/cards checkout.
-CARDS_DIR = Path(__file__).parent.parent.parent / "src" / "stmtforge" / "data" / "cards"
 
 
 @pytest.fixture(scope="module")
 def db():
     """Load the real card DB once for all tests in this module."""
-    return CardDB(cards_dir=CARDS_DIR)
+    return CardDB()
 
 
 # ── Smoke tests ───────────────────────────────────────────────────────────────
 
 class TestCardDBLoad:
     def test_cards_dir_exists(self):
-        assert CARDS_DIR.exists(), f"Bundled cards not found at {CARDS_DIR}"
+        db = CardDB()
+        assert db.count() >= 10
 
     def test_loads_at_least_ten_cards(self, db):
         assert db.count() >= 10, f"Expected ≥10 cards, got {db.count()}"

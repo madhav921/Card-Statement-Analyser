@@ -334,6 +334,8 @@ def _init_project():
     from pathlib import Path
     import shutil
 
+    from stmtforge.suggestor.card_db import _default_cards_dir
+
     target = Path.cwd()
     config_dst = target / "config.yaml"
     env_example_dst = target / ".env.example"
@@ -354,9 +356,9 @@ def _init_project():
               "data/logs", "data/logs/events"]:
         (target / d).mkdir(parents=True, exist_ok=True)
 
-    # Copy bundled card database to data/cards/
+    # Copy the resolved card database into the project-local data/cards/
     cards_dst = target / "data" / "cards"
-    bundled_cards = Path(__file__).parent.parent / "data" / "cards"
+    bundled_cards = _default_cards_dir()
     if not cards_dst.exists() and bundled_cards.exists():
         shutil.copytree(bundled_cards, cards_dst,
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "__init__.py"))
