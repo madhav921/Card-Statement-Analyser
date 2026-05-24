@@ -155,28 +155,25 @@ Within the user project root:
 
 - pip install stmtforge
 - stmtforge init
-- stmtforge cards update --channel stable
+- stmtforge init clones the cards repo into data/cards-db and seeds data/cards/
 
 Behavior:
 
-- fetch latest manifest from cards-db releases
-- download snapshot artifact
-- verify checksum/signature
-- verify compatibility with core version
-- activate snapshot atomically
+- clone the cards repository locally
+- copy the current rules snapshot into data/cards/
+- keep the git checkout available for future local pulls
 
 ### 3.3 Update Flow
 
-- stmtforge cards update
-- stmtforge cards list-snapshots
-- stmtforge cards pin <version>
-- stmtforge cards rollback --to <version>
+- git -C data/cards-db pull
+- rerun stmtforge init to refresh the active snapshot
+- keep the last copied data/cards/ snapshot for offline operation
 
 ### 3.4 Channels and Rollout
 
 - stable: default production channel
 - beta: opt-in early updates
-- local: user-provided custom snapshot path
+- local: user-provided custom snapshot path or clone
 
 ### 3.5 Delta vs Full Updates
 

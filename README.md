@@ -86,9 +86,9 @@ StmtForge now uses a separate, public rules repository for card benefits data:
 
 - Repository: https://github.com/madhav921/stmtforge-cards-db
 - Purpose: transparent, versioned, community-contributable card rules
-- Runtime model: local-first snapshot sync into the user environment, then fully offline evaluation
+- Runtime model: `stmtforge init` clones the rules repo locally into `data/cards-db`, then seeds `data/cards/` for offline evaluation
 
-Core engine releases and rules-data releases are intentionally decoupled so card updates can ship faster than package updates.
+The core package is the only PyPI install target. Rules updates happen through the local git clone.
 
 See architecture blueprint: `docs/PRODUCTION_ARCHITECTURE.md`
 
@@ -139,7 +139,7 @@ pip install -e ".[dev,all]"         # developer tools + Gmail + OCR extras
 ```bash
 # 1. Set up project
 mkdir ~/my-statements && cd ~/my-statements
-stmtforge init          # creates config.yaml, .env.example, data/
+stmtforge init          # creates config.yaml, .env.example, data/, and clones the cards repo
 
 # 2. Configure PDF passwords
 cp .env.example .env    # then edit .env with your passwords
@@ -154,6 +154,13 @@ stmtforge run --folder path/to/pdfs  # specific folder
 
 # 5. View insights
 stmtforge dashboard
+```
+
+To refresh the local rules snapshot later:
+
+```bash
+git -C data/cards-db pull
+stmtforge init
 ```
 
 **Manual PDF import:** Drop PDFs into `data/raw_pdfs/<bank>/` and run `stmtforge run --local`. No Gmail setup needed.

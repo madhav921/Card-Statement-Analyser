@@ -1,6 +1,8 @@
 """StmtForge CLI - Credit Card Statement Parser & Analyzer."""
 
 import argparse
+import os
+import subprocess
 import sys
 
 
@@ -36,6 +38,45 @@ YESBANK_PASSWORD=
 # Salt used to pseudonymize PII in event logs (change in production)
 STMTFORGE_LOG_SALT=
 """
+
+CARDS_DB_REPO_DEFAULT = "https://github.com/madhav921/stmtforge-cards-db.git"
+
+
+def _cards_repo_source() -> str:
+    """Return the cards repository source to clone for local setup."""
+    return os.getenv("STMTFORGE_CARDS_REPO", CARDS_DB_REPO_DEFAULT).strip() or CARDS_DB_REPO_DEFAULT
+
+
+def _find_cards_source(repo_root):
+    """Locate the YAML directory inside a checked-out cards repo."""
+    candidates = [
+        repo_root / "rules" / "cards",
+        repo_root / "src" / "stmtforge_cards_db" / "rules" / "cards",
+        repo_root / "src" / "stmtforge_cards_db" / "data" / "cards",
+    ]
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def _clone_cards_repo(repo_source: str, repo_dst) -> bool:
+    """Clone the public cards repository into the local project."""
+    try:
+        subprocess.run(
+            ["git", "clone", "--depth", "1", repo_source, str(repo_dst)],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        return True
+    except FileNotFoundError:
+        print("Git is not installed, so stmtforge will use the bundled card snapshot.")
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or str(exc)).strip()
+        print(f"Could not clone card rules repo from {repo_source}: {detail}")
+    return False
 
 
 def main():
@@ -334,7 +375,7 @@ def _init_project():
     from pathlib import Path
     import shutil
 
-    from stmtforge.suggestor.card_db import _default_cards_dir
+    from stmtforge.suggestor.card_db import _bundled_cards_dir
 
     target = Path.cwd()
     config_dst = target / "config.yaml"
@@ -356,20 +397,42 @@ def _init_project():
               "data/logs", "data/logs/events"]:
         (target / d).mkdir(parents=True, exist_ok=True)
 
-    # Copy the resolved card database into the project-local data/cards/
+    # Clone the rules repo locally and seed the active data/cards snapshot.
+    cards_repo_dst = target / "data" / "cards-db"
     cards_dst = target / "data" / "cards"
-    bundled_cards = _default_cards_dir()
-    if not cards_dst.exists() and bundled_cards.exists():
-        shutil.copytree(bundled_cards, cards_dst,
-                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "__init__.py"))
+    cards_repo_source = _cards_repo_source()
+
+    if not cards_repo_dst.exists():
+        if _clone_cards_repo(cards_repo_source, cards_repo_dst):
+            print(f"Cloned cards rules repo to {cards_repo_dst}")
+
+    cards_src = _find_cards_source(cards_repo_dst) if cards_repo_dst.exists() else None
+
+    if not cards_dst.exists() and cards_src is not None:
+        shutil.copytree(
+            cards_src,
+            cards_dst,
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "__init__.py"),
+        )
         print(f"Copied card database to {cards_dst} ({len(list(cards_dst.glob('*.yaml')))} cards)")
     elif cards_dst.exists():
         print(f"data/cards/ already exists ({len(list(cards_dst.glob('*.yaml')))} cards)")
+    else:
+        bundled_cards = _bundled_cards_dir()
+        if bundled_cards.exists():
+            shutil.copytree(
+                bundled_cards,
+                cards_dst,
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "__init__.py"),
+            )
+            print(f"Copied bundled card database to {cards_dst} ({len(list(cards_dst.glob('*.yaml')))} cards)")
 
     # Create .env.example for first-time setup convenience
     if not env_example_dst.exists():
         env_example_dst.write_text(ENV_EXAMPLE_TEMPLATE, encoding="utf-8")
         print(f"Created .env.example in {target}")
+
+    print("To refresh card rules later, run `git -C data/cards-db pull` and re-run `stmtforge init`.")
 
     print("Project initialized. Edit config.yaml with your settings.")
 
