@@ -11,9 +11,9 @@ logger = get_logger("categorizer")
 class Categorizer:
     """Rule-based transaction categorization."""
 
-    def __init__(self):
-        config = load_config()
-        self.rules = config.get("categories", {})
+    def __init__(self, config: dict | None = None):
+        config = config if config is not None else load_config()
+        self.rules = dict(config.get("categories", {}))
         self.default_category = self.rules.pop("_default", "Others")
         # Pre-compile patterns for performance
         self._compiled_rules = {}

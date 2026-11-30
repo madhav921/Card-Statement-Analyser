@@ -1,0 +1,11 @@
+{
+  "actorSpecification": 1,
+  "name": "stmtforge-mcp",
+  "title": "StmtForge – Indian credit card statement parser & card optimiser (MCP)",
+  "description": "MCP server that parses HDFC, ICICI, SBI, Axis, Kotak, Yes, CSB, Federal and IDFC FIRST credit card statement PDFs into categorised transactions and ranks 30 Indian credit cards on real spend.",
+  "version": "1.1",
+  "dockerfile": "./Dockerfile",
+  "usesStandbyMode": true,
+  "webServerMcpPath": "/mcp",
+  "input": "./input_schema.json"
+}

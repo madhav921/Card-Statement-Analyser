@@ -20,11 +20,11 @@ from stmtforge.suggestor.spend_vector import SpendVector
 
 DISCLAIMER = (
     "\n"
-    "─" * 72 + "\n"
-    "DISCLAIMER: Card benefits are subject to change. Verify with the issuer\n"
+    + "─" * 72 + "\n"
+    + "DISCLAIMER: Card benefits are subject to change. Verify with the issuer\n"
     "before applying. Last verified dates indicate data freshness. This tool\n"
     "earns NO referral fees from card approvals.\n"
-    "─" * 72
+    + "─" * 72
 )
 
 _HTML_DISCLAIMER = """

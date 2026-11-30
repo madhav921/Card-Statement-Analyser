@@ -34,6 +34,16 @@ Indian bank credit card statements are password-protected PDFs with inconsistent
 
 ---
 
+## Use it from AI assistants, the web and Android
+
+| | What | Get it |
+|---|---|---|
+| **Local MCP server** (free) | Claude Desktop / Claude Code / Cursor call StmtForge on your machine | `pip install "stmtforge[mcp]"` → `stmtforge mcp` · [guide](docs/MCP.md) |
+| **StmtForge Cloud** | Website + installable Android app + Claude connector, per-user accounts (Google sign-in), free tier and Pro | Self-host with one command: [`deploy/deploy.sh`](deploy/deploy.sh) · [architecture](docs/CLOUD.md) |
+| **Apify Actor** | Stateless MCP on the Apify marketplace, pay per event | [`.actor/`](.actor) · [guide](docs/MCP.md#3-apify-marketplace-pay-per-event) |
+
+---
+
 ## Dashboard Preview
 
 StmtForge includes a **Streamlit analytics dashboard** with interactive charts, filters, and CSV export.
@@ -76,7 +86,8 @@ The **Card Optimizer** page provides advanced credit card selection intelligence
 | **Transaction deduplication** | Hash-based dedup with incremental processing |
 | **Streamlit dashboard** | Interactive Plotly charts, sidebar filters, CSV export |
 | **Privacy-first design** | PII redacted from logs, HMAC pseudonymization, DPDP-aligned |
-| **CLI interface** | `stmtforge run`, `stmtforge dashboard`, `stmtforge init` |
+| **CLI interface** | `stmtforge run`, `stmtforge dashboard`, `stmtforge init`, `stmtforge suggest`, `stmtforge mcp` |
+| **MCP server** | Free local server for AI assistants; hosted multi-user connector with OAuth 2.1 |
 
 ---
 

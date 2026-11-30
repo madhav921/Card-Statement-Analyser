@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0f766e"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/static/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/static/icon-192.png"><link rel="stylesheet" href="/static/app.css"><title>StmtForge</title></head><body>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/static/icon.svg" alt="">StmtForge</a><nav class="links"><span id="who" class="muted small"></span></nav></div></header>
+<main class="wrap">
+<section id="signin" class="hidden"><div class="card narrow-card"><h1>Sign in</h1><p class="muted">Use your Google account. Your data stays private to you.</p><p><a class="btn primary" id="google-btn" href="/auth/google/start?next=/app">Continue with Google</a></p><p id="dev-login" class="hidden small"><a href="/auth/dev?email=dev@example.com&amp;next=/app">Developer sign-in</a></p></div></section>
+<div id="app" class="hidden">
+<div class="tabs" role="tablist">
+<button role="tab" data-tab="overview" aria-selected="true">Overview</button><button role="tab" data-tab="statements">Statements</button><button role="tab" data-tab="cards">Cards</button><button role="tab" data-tab="transactions">Transactions</button><button role="tab" data-tab="connect">Connect</button><button role="tab" data-tab="account">Account</button></div>
+
+<section data-panel="overview"><div class="row"><div><label for="ov-months">Period</label><select id="ov-months"><option value="1">Last month</option><option value="3">Last 3 months</option><option value="6" selected>Last 6 months</option><option value="12">Last 12 months</option></select></div></div>
+<div id="ov-empty" class="card empty hidden">No statements yet. <a href="#statements">Upload your first one</a>.</div>
+<div id="ov-body"><div class="grid g3" id="ov-stats"></div><div class="grid g2"><div class="card"><h3>By category</h3><div class="bars" id="ov-cats"></div></div><div class="card"><h3>By month</h3><div class="bars" id="ov-months-bars"></div><h3>Top merchants</h3><div class="bars" id="ov-merchants"></div></div></div></div></section>
+
+<section data-panel="statements" class="hidden"><div class="card"><h3>Upload a statement</h3>
+<div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a PDF">Drop a statement PDF here, or tap to choose<input id="file" type="file" accept="application/pdf" class="hidden"></div>
+<div class="row"><div><label for="pw">PDF password(s)</label><input id="pw" type="password" autocomplete="off" placeholder="Comma-separated; never stored"></div><div><label for="bank">Bank</label><select id="bank"><option value="">Auto-detect</option></select></div></div>
+<p id="up-status" class="muted small"></p></div>
+<div class="card"><h3>Your statements</h3><table><thead><tr><th>Bank</th><th>Period</th><th class="num">Txns</th><th class="num">Spend</th><th></th></tr></thead><tbody id="st-list"></tbody></table><p id="st-empty" class="muted hidden">Nothing uploaded yet.</p></div></section>
+
+<section data-panel="cards" class="hidden"><div class="grid g2">
+<div class="card"><h3>Best card for a purchase</h3><div class="row"><div><label for="bc-q">Merchant</label><input id="bc-q" placeholder="e.g. Swiggy, MakeMyTrip, Amazon"></div><div><label for="bc-amt">Amount ₹</label><input id="bc-amt" inputmode="decimal" placeholder="optional"></div></div><p><button class="btn primary" id="bc-go" type="button">Check</button></p><div id="bc-out"></div></div>
+<div class="card"><h3>Cards you hold</h3><p class="muted small">Used for per-purchase advice and "only my cards" portfolios.</p><div class="chips" id="my-cards"></div><p><button class="btn sm" id="save-cards" type="button">Save</button></p></div></div>
+<div class="card"><div class="row"><div><label for="rc-fee">Max annual fee ₹</label><input id="rc-fee" inputmode="numeric" placeholder="any"></div><div><label for="rc-goal">Goal</label><select id="rc-goal"><option value="">Any</option><option>cashback</option><option>travel</option><option>lounge</option><option>miles</option></select></div><div><label for="rc-n">Portfolio size</label><select id="rc-n"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div><div><button class="btn primary" id="rc-go" type="button">Recommend</button></div></div></div>
+<div class="grid g2"><div class="card"><h3>Top cards for your spend</h3><div id="rc-out" class="grid"></div></div><div class="card"><h3>Best combination</h3><div id="pf-out"></div></div></div></section>
+
+<section data-panel="transactions" class="hidden"><div class="card"><div class="row"><div><label for="tx-cat">Category</label><select id="tx-cat"><option value="">All</option></select></div><div><label for="tx-months">Period</label><select id="tx-months"><option value="1">1 month</option><option value="3" selected>3 months</option><option value="12">12 months</option></select></div></div>
+<table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="num">Amount</th></tr></thead><tbody id="tx-list"></tbody></table></div></section>
+
+<section data-panel="connect" class="hidden"><div class="grid g2"><div class="card"><h3>Claude connector</h3><p>In Claude: <b>Settings → Connectors → Add custom connector</b>, then paste:</p><pre id="mcp-url"></pre><button class="btn sm" id="copy-mcp" type="button">Copy</button> <a class="btn sm" href="/connect">Full guide</a></div>
+<div class="card"><h3>Personal API tokens</h3><p class="muted small">For scripts and MCP clients without OAuth. Treat like a password.</p><div class="row"><div><input id="tok-label" placeholder="Label, e.g. Cursor"></div><div><button class="btn" id="tok-new" type="button">Create token</button></div></div><pre id="tok-out" class="hidden"></pre></div></div>
+<div class="card"><h3>Connected apps &amp; tokens</h3><table><tbody id="tok-list"></tbody></table></div></section>
+
+<section data-panel="account" class="hidden"><div class="grid g2"><div class="card"><h3>Plan</h3><div id="plan"></div><p><button class="btn primary hidden" id="upgrade" type="button">Upgrade to Pro</button></p></div>
+<div class="card"><h3>Your data</h3><p><a class="btn" href="/api/export.csv">Export CSV</a> <a class="btn" href="/auth/logout">Sign out</a></p><p><button class="btn danger" id="delete-acct" type="button">Delete account and all data</button></p></div></div></section>
+</div></main>
+<script src="/static/app.js" defer></script></body></html>

@@ -9,7 +9,10 @@ from stmtforge.database.db import Database
 
 # run_pipeline imports PDFUnlocker -> pikepdf at module import time.
 # Stub pikepdf for this DB-only unit test.
-if "pikepdf" not in sys.modules:
+# Only stub it when it isn't installed, so other test modules keep the real one.
+try:
+    import pikepdf  # noqa: F401
+except ImportError:
     sys.modules["pikepdf"] = types.SimpleNamespace(PasswordError=Exception, open=None)
 
 from stmtforge.run_pipeline import backfill_unknown_bank_rows

@@ -62,3 +62,11 @@ stmtforge-cards-db/
 # Local diagnostic / debug scripts in project root or scripts/
 diag*.py
 scripts/_diag_check.py
+
+# Deploy secrets & artifacts
+deploy/.env
+deploy/backups/
+android/*.keystore
+android/app/
+android/*.apk
+android/*.aab

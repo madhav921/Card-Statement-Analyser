@@ -1,0 +1,102 @@
+# StmtForge Cloud on one VPS. All components are free and open source.
+#   caddy     – TLS (Let's Encrypt, automatic), HTTP/3, gzip/zstd, reverse proxy
+#   api       – stateless app; scale with `docker compose up -d --scale api=3`
+#   postgres  – primary data store
+#   redis     – shared rate limiting across api replicas
+#   backup    – nightly pg_dump with 14-day retention
+#   monitoring profile – Prometheus + Grafana (`--profile monitoring`)
+name: stmtforge
+
+x-restart: &restart
+  restart: unless-stopped
+  logging: {driver: json-file, options: {max-size: "10m", max-file: "5"}}
+
+services:
+  caddy:
+    <<: *restart
+    image: caddy:2.9-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api]
+
+  api:
+    <<: *restart
+    image: ${STMTFORGE_IMAGE:-ghcr.io/madhav921/stmtforge-cloud:latest}
+    build: {context: .., dockerfile: Dockerfile}
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://stmtforge:${POSTGRES_PASSWORD}@postgres:5432/stmtforge
+      REDIS_URL: redis://redis:6379/0
+      STMTFORGE_BASE_URL: https://${DOMAIN}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    deploy:
+      resources: {limits: {memory: 768M}}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  postgres:
+    <<: *restart
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: stmtforge
+      POSTGRES_DB: stmtforge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [pg_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stmtforge"]
+      interval: 10s
+      retries: 10
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=100"]
+
+  redis:
+    <<: *restart
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 10s, retries: 10}
+
+  backup:
+    <<: *restart
+    image: postgres:17-alpine
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [./backups:/backups]
+    depends_on: [postgres]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          pg_dump -h postgres -U stmtforge -Fc stmtforge > /backups/stmtforge-$$(date +%F).dump &&
+          find /backups -name '*.dump' -mtime +14 -delete
+          sleep 86400
+        done
+
+  prometheus:
+    <<: *restart
+    profiles: [monitoring]
+    image: prom/prometheus:v3.1.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom_data:/prometheus
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=30d"]
+
+  grafana:
+    <<: *restart
+    profiles: [monitoring]
+    image: grafana/grafana-oss:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-change-me}
+      GF_SERVER_ROOT_URL: https://${DOMAIN}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    volumes: [grafana_data:/var/lib/grafana]
+
+volumes: {caddy_data: {}, caddy_config: {}, pg_data: {}, prom_data: {}, grafana_data: {}}
