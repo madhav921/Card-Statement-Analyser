@@ -288,6 +288,10 @@ td.num,th.num{text-align:right}
   .panel{padding:16px;border-radius:var(--r-m)}
   .rec{grid-template-columns:36px 1fr}.rec .val{grid-column:2;text-align:left}
   th.hide-sm,td.hide-sm{display:none}
+  .log li{grid-template-columns:auto 1fr;row-gap:2px}
+  .log li > :last-child{grid-column:2;text-align:left}
+  .log .subj,.log .desc{white-space:normal;overflow:visible}
+  .gmail select,.gmail .acts{width:100%}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 .spaced{margin-top:32px}
@@ -299,3 +303,11 @@ main.card{width:min(100%,480px);background:var(--surface);border:1px solid var(-
 main.card h1{font-size:1.8rem}
 main.card form{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
 main.card ul{color:var(--muted);padding-left:18px}
+
+.tally{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.tally .badge{font-variant-numeric:tabular-nums}
+.log li .reason{color:var(--faint);font-size:12.5px}
+.log li.sk{opacity:.72}
+.drop #up-limit{display:block;margin-top:6px}
+.gmail select{width:auto;min-width:170px}
+.recs .badge.warn,#rc-thin .badge.warn{height:auto;padding:8px 12px;white-space:normal;text-align:left;line-height:1.4;margin:0 0 4px}

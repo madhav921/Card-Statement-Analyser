@@ -97,10 +97,11 @@ def build_connector(repo: Repo, accounts: Accounts, settings: Settings, gmail=No
     if gmail is not None:
         @server.tool(annotations=WRITE)
         async def sync_gmail_statements(
-            full: Annotated[bool, Field(description="Re-scan the last 2 years instead of only new mail.")] = False,
+            full: Annotated[bool, Field(description="Re-scan several years of mail instead of only new mail.")] = False,
+            months: Annotated[int | None, Field(ge=1, le=120, description="How many months back to search.")] = None,
         ) -> dict:
-            """Import new credit card statements from the user's connected Gmail (read-only) into their account. Runs in batches: call again while `remaining` > 0. If Gmail is not connected, ask the user to connect it on the StmtForge website (Import tab)."""
-            return await call(gmail.sync(await user(), full=full))
+            """Import new credit card statements from the user's connected Gmail (read-only) into their account. Runs in batches: call again while `remaining` > 0. Reports how many statement emails were found and why any were skipped. If Gmail is not connected, ask the user to connect it on the StmtForge website (Import tab)."""
+            return await call(gmail.sync(await user(), full=full, months=months))
 
     @server.tool(annotations=RO)
     async def list_statements() -> list[dict]:

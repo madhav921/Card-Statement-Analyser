@@ -39,6 +39,10 @@ from stmtforge.suggestor.spend_vector import (
 )
 
 MAX_PDF_BYTES = int(os.getenv("STMTFORGE_MAX_PDF_BYTES", str(10 * 1024 * 1024)))
+# Uploads travel in an HTTP request body, which the host may cap well below the
+# size this process can happily parse (Vercel: 4.5 MB). Statements fetched
+# server-side from Gmail are not subject to that, so they use MAX_PDF_BYTES.
+MAX_UPLOAD_PDF_BYTES = int(os.getenv("STMTFORGE_MAX_UPLOAD_PDF_BYTES", str(MAX_PDF_BYTES)))
 # Statements are a few pages; a cap stops crafted many-page PDFs from pinning a CPU.
 MAX_PDF_PAGES = int(os.getenv("STMTFORGE_MAX_PDF_PAGES", "60"))
 
@@ -92,7 +96,13 @@ def detect_bank(pdf_path: Path) -> str | None:
             text = (pdf.pages[0].extract_text() or "").lower()
     except Exception:
         return None
-    rules = [
+    for bank, needles in _BANK_NEEDLES:
+        if any(n in text for n in needles):
+            return bank
+    return None
+
+
+_BANK_NEEDLES = [
         ("csb", ("csb bank", "edge csb", "jupiter")),
         ("federal", ("federal bank", "federalbank", "scapia")),
         ("idfc_first", ("idfc first", "idfcfirstbank")),
@@ -101,10 +111,24 @@ def detect_bank(pdf_path: Path) -> str | None:
         ("sbi", ("sbi card", "sbicard")),
         ("icici", ("icici",)),
         ("yes", ("yes bank", "yesbank", "kiwi")),
-        ("kotak", ("kotak",)),
-    ]
-    for bank, needles in rules:
-        if any(n in text for n in needles):
+        ("kotak", ("kotak mahindra", "kotak bank", "kotak credit card")),
+]
+
+
+def _full_text(pdf_path: Path) -> str:
+    import pdfplumber
+    try:
+        with pdfplumber.open(str(pdf_path)) as pdf:
+            return "\n".join((p.extract_text() or "") for p in pdf.pages[:MAX_PDF_PAGES])
+    except Exception:
+        return ""
+
+
+def _detect_bank_from_text(text: str) -> str | None:
+    """Last resort when page 1 is a cover sheet: scan the whole document."""
+    low = (text or "").lower()
+    for bank, needles in _BANK_NEEDLES:
+        if any(n in low for n in needles):
             return bank
     return None
 
@@ -126,6 +150,45 @@ def _unlock(src: Path, dst: Path, passwords: Iterable[str]) -> bool:
         except pikepdf.PdfError as exc:
             raise StmtForgeError(f"Not a readable PDF: {exc}") from exc
     return False
+
+
+_AMOUNT_RE = r"(?:rs\.?|inr|₹)?\s*([\d,]+\.\d{2}|[\d,]{3,})"
+
+# Printed totals most Indian issuers put in the summary box. Used only to judge
+# whether a parse looks complete — never as transaction data.
+_TOTAL_PATTERNS = [
+    ("purchases", re.compile(r"total\s+(?:spends?|purchases?)[^\d₹]{0,40}" + _AMOUNT_RE, re.I)),
+    ("purchases", re.compile(r"(?:purchases?|debits?)\s*(?:&|and)\s*(?:other\s*)?(?:charges|debits)[^\d₹]{0,40}" + _AMOUNT_RE, re.I)),
+    ("purchases", re.compile(r"total\s+debits?[^\d₹]{0,40}" + _AMOUNT_RE, re.I)),
+    ("due", re.compile(r"total\s+amount\s+due[^\d₹]{0,40}" + _AMOUNT_RE, re.I)),
+]
+
+
+def statement_totals(text: str) -> dict:
+    """Totals printed in the statement's summary box, if we can find them."""
+    out: dict = {}
+    for key, pattern in _TOTAL_PATTERNS:
+        if key in out:
+            continue
+        m = pattern.search(text or "")
+        if m:
+            try:
+                value = float(m.group(1).replace(",", ""))
+            except ValueError:
+                continue
+            if value > 0:
+                out[key] = round(value, 2)
+    return out
+
+
+def _coverage(transactions: list[dict], totals: dict) -> dict | None:
+    """How much of the statement's own declared spend the parse accounts for."""
+    declared = totals.get("purchases")
+    if not declared:
+        return None
+    parsed = round(sum(t["amount"] for t in transactions if t["type"] == "debit"), 2)
+    return {"declared_spend": declared, "parsed_spend": parsed,
+            "ratio": round(parsed / declared, 3) if declared else None}
 
 
 def _clean_records(df: pd.DataFrame) -> list[dict]:
@@ -177,33 +240,55 @@ def parse_statement_file(
                 "`passwords`."
             )
 
-        bank_key = (bank or "").lower().strip() or detect_bank(unlocked) or "unknown"
-        method = "deterministic"
-        df = pd.DataFrame()
-        if bank_key in list_available_parsers():
-            try:
-                df = get_parser(bank_key).parse(unlocked)
-            except Exception:
-                df = pd.DataFrame()
-        if df is None or df.empty:
-            method = "generic"
-            try:
-                df = GenericParser().parse(unlocked)
-            except Exception:
-                df = pd.DataFrame()
+        text = _full_text(unlocked)
+        bank_key = ((bank or "").lower().strip() or detect_bank(unlocked)
+                    or _detect_bank_from_text(text) or "unknown")
+        totals = statement_totals(text)
 
-        transactions = _clean_records(df) if df is not None and not df.empty else []
+        def run(name: str) -> list[dict]:
+            try:
+                parser = get_parser(bank_key) if name == "deterministic" else GenericParser()
+                df = parser.parse(unlocked)
+            except Exception:
+                return []
+            return _clean_records(df) if df is not None and not df.empty else []
+
+        method = "deterministic" if bank_key in list_available_parsers() else "generic"
+        transactions = run(method)
+        cov = _coverage(transactions, totals)
+        # The bank parser is trusted first, as locally. But a layout change can
+        # leave it matching only a handful of rows, which used to pass silently;
+        # when it misses most of the statement's own declared spend, the generic
+        # parser gets a turn and whichever accounts for more of it wins.
+        if method == "deterministic" and (not transactions or (cov and cov["ratio"] < 0.9)):
+            alt = run("generic")
+            alt_cov = _coverage(alt, totals)
+            better = (not transactions
+                      or (alt_cov and cov and alt_cov["ratio"] > cov["ratio"])
+                      or (not cov and len(alt) > len(transactions)))
+            if alt and better:
+                transactions, cov, method = alt, alt_cov, "generic"
+
+        warnings = []
+        if not transactions:
+            warnings.append(
+                "No transactions found. The layout may be unsupported; the free "
+                "local server can fall back to a local LLM via `stmtforge run`.")
+        elif cov and cov["ratio"] < 0.9:
+            warnings.append(
+                f"Only {cov['parsed_spend']:,.0f} of the {cov['declared_spend']:,.0f} "
+                "this statement says you spent could be read, so some transactions "
+                "are probably missing.")
         return {
             "bank": bank_key,
             "bank_name": BANK_DISPLAY_NAMES.get(bank_key, "Unknown issuer"),
             "parser": method,
             "transaction_count": len(transactions),
             "transactions": transactions,
+            "coverage": cov,
+            "statement_totals": totals,
             "summary": summarize_spend(transactions) if transactions else None,
-            "warnings": [] if transactions else [
-                "No transactions found. The layout may be unsupported; the free "
-                "local server can fall back to a local LLM via `stmtforge run`."
-            ],
+            "warnings": warnings,
         }
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
@@ -213,12 +298,12 @@ def parse_statement_bytes(
     data: bytes,
     passwords: Iterable[str] | None = None,
     bank: str | None = None,
+    trusted_source: bool = False,
 ) -> dict:
     """Same as :func:`parse_statement_file` for an in-memory PDF."""
-    if len(data) > MAX_PDF_BYTES:
-        raise StmtForgeError(
-            f"PDF is larger than the {MAX_PDF_BYTES // (1024 * 1024)} MB limit."
-        )
+    limit = MAX_PDF_BYTES if trusted_source else MAX_UPLOAD_PDF_BYTES
+    if len(data) > limit:
+        raise StmtForgeError(f"PDF is larger than the {limit // (1024 * 1024)} MB limit.")
     if not data.startswith(b"%PDF"):
         raise StmtForgeError("The uploaded data is not a PDF file.")
     fd, tmp = tempfile.mkstemp(prefix="stmtforge-", suffix=".pdf")

@@ -75,7 +75,7 @@
         </div>
         <div class="grid g2">
           <div class="panel"><div class="panel-head"><h3>Top merchants</h3></div><div class="bars" id="merchants"></div></div>
-          <div class="panel" id="ov-cards"><div class="panel-head"><h3>Best cards for this spend</h3><a class="btn sm" href="#cards">See all</a></div><div class="recs" id="ov-recs"><p class="muted small">Ranking…</p></div></div>
+          <div class="panel" id="ov-cards"><div class="panel-head"><h3>Cards worth getting</h3><a class="btn sm" href="#cards">See all</a></div><p class="small faint">Cards available in the market, ranked on your spend. Not the cards you hold.</p><div class="recs" id="ov-recs"><p class="muted small">Ranking…</p></div></div>
         </div>
       </div>
     </section>
@@ -88,12 +88,17 @@
           <div><h3>Import from Gmail</h3><p class="muted small" id="gm-status">Checking…</p></div>
           <div class="acts" id="gm-acts">
             <a class="btn primary hidden" id="gm-connect" href="/auth/gmail/start">Connect Gmail</a>
-            <button class="btn primary hidden" id="gm-sync" type="button">Import new statements</button>
-            <button class="btn hidden" id="gm-full" type="button">Rescan 2 years</button>
+            <label for="gm-range" class="sr">How far back</label>
+            <select id="gm-range" class="hidden"><option value="">New statements only</option><option value="12">Last 12 months</option><option value="24">Last 2 years</option><option value="48">Everything (4 years)</option></select>
+            <button class="btn primary hidden" id="gm-sync" type="button">Import statements</button>
             <button class="btn ghost hidden" id="gm-off" type="button">Disconnect</button>
           </div>
         </div>
-        <div id="gm-run" class="hidden"><div class="progress"><div id="gm-bar"></div></div><p class="small muted" id="gm-line"></p></div>
+        <div id="gm-run" class="hidden">
+          <div class="progress"><div id="gm-bar"></div></div>
+          <div class="tally" id="gm-tally"></div>
+          <p class="small muted" id="gm-line"></p>
+        </div>
         <ul class="log" id="gm-log"></ul>
       </div>
       <div class="grid g2">
@@ -111,7 +116,7 @@
         </div>
         <div class="panel">
           <div class="panel-head"><h3>Upload PDFs</h3></div>
-          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose statement PDFs"><svg><use href="#i-upload"/></svg>Drop statement PDFs here, or click to choose<input id="file" type="file" accept="application/pdf" multiple class="hidden"></div>
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose statement PDFs"><svg><use href="#i-upload"/></svg>Drop statement PDFs here, or click to choose<span class="small faint" id="up-limit"></span><input id="file" type="file" accept="application/pdf" multiple class="hidden"></div>
           <div class="fields">
             <div class="field"><label for="pw">One-off password</label><input id="pw" type="password" autocomplete="off" placeholder="Optional, not stored"></div>
             <div class="field"><label for="bank">Bank</label><select id="bank"><option value="">Detect automatically</option></select></div>
@@ -132,7 +137,7 @@
         </form>
       </div>
       <div class="grid g2">
-        <div class="panel"><div class="panel-head"><h3>Top cards for your spend</h3></div><div class="recs" id="rc-out"><p class="muted small">Ranking…</p></div><p class="small faint" id="rc-note"></p></div>
+        <div class="panel"><div class="panel-head"><h3>Top cards for your spend</h3></div><p class="small faint">Every card in the database, ranked on what it would have earned on your transactions. These are suggestions to consider, not cards on your account.</p><div id="rc-thin"></div><div class="recs" id="rc-out"><p class="muted small">Ranking…</p></div><p class="small faint" id="rc-note"></p></div>
         <div class="panel"><div class="panel-head"><h3>Best combination</h3></div><div id="pf-out"></div></div>
       </div>
       <div class="grid g2">
@@ -147,7 +152,7 @@
         </div>
         <div class="panel">
           <div class="panel-head"><h3>Cards you hold</h3><button class="btn sm" id="save-cards" type="button">Save</button></div>
-          <p class="muted small">Used for per-purchase advice and combinations of your own cards.</p>
+          <p class="muted small">Pick the cards you actually have. Used for per-purchase advice and for combinations limited to your own cards.</p>
           <div class="chips" id="my-cards"></div>
         </div>
       </div>

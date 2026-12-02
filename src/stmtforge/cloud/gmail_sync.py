@@ -38,8 +38,10 @@ GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me"
 GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE = "https://oauth2.googleapis.com/revoke"
 TIME_BUDGET = 35.0          # seconds of work per sync call (serverless limit is 60)
-MAX_LIST = 500              # message ids considered per sync run
+MAX_LIST = 600              # message ids considered per sync run
 MAX_PASSWORDS = 80
+FIRST_RUN_MONTHS = 24       # how far back a first import looks
+FULL_RESCAN_MONTHS = 48
 
 
 class GmailError(service.StmtForgeError):
@@ -148,19 +150,27 @@ class GmailSync:
         await self.accounts._t(self.repo.clear_gmail_link, user["id"])
         return {"connected": False}
 
-    def _query(self, last_sync: int | None, full: bool) -> str:
+    def _query(self, last_sync: int | None, full: bool, months: int | None = None) -> str:
+        """The local fetcher's query, unchanged: date window, a PDF attachment and
+        a statement keyword. Sender filtering happens after the search, so an
+        email from a bank we don't list yet is reported rather than invisible."""
         r = rules()
         search = r.gmail_config["search"]
-        if last_sync and not full:
+        if months:
+            days = months * 31
+        elif full:
+            days = FULL_RESCAN_MONTHS * 31
+        elif last_sync:
+            days = None
+        else:
+            days = FIRST_RUN_MONTHS * 31
+        if days is None:
             start = datetime.fromtimestamp(last_sync, timezone.utc) - timedelta(
                 days=search.get("incremental_lookback_days", 45))
         else:
-            start = datetime.now(timezone.utc) - timedelta(days=730 if full else 400)
-        domains = r.gmail_config.get("allowed_sender_domains") or []
-        parts = [f"after:{start:%Y/%m/%d}", "has:attachment", "filename:pdf", f"({r.keyword_clause()})"]
-        if domains:
-            parts.append("from:(" + " OR ".join(domains) + ")")
-        return " ".join(parts)
+            start = datetime.now(timezone.utc) - timedelta(days=days)
+        return (f"after:{start:%Y/%m/%d} has:attachment filename:pdf "
+                f"({r.keyword_clause()})")
 
     async def _list(self, http, query: str) -> list[str]:
         ids, token = [], None
@@ -179,7 +189,7 @@ class GmailSync:
                 break
         return ids[:MAX_LIST]
 
-    async def sync(self, user: dict, full: bool = False) -> dict:
+    async def sync(self, user: dict, full: bool = False, months: int | None = None) -> dict:
         started = time.monotonic()
         uid = user["id"]
         link = await self.accounts._t(self.repo.gmail_link, uid)
@@ -187,10 +197,12 @@ class GmailSync:
             raise GmailError("Gmail is not connected. Connect it from the Import tab first.")
         passwords = password_candidates(await self.accounts._t(self.repo.pdf_profile, uid))
         results: list[dict] = []
-        counts = {"imported": 0, "duplicate": 0, "skipped": 0, "locked": 0, "failed": 0}
+        counts: dict[str, int] = {}
+        found = 0
         async with httpx.AsyncClient(timeout=20) as http:
             http.headers["authorization"] = "Bearer " + await self._access_token(user, http)
-            ids = await self._list(http, self._query(link["last_sync"], full))
+            ids = await self._list(http, self._query(link["last_sync"], full, months))
+            found = len(ids)
             seen = await self.accounts._t(self.repo.gmail_seen_keys, uid)
             todo = [(i, self.repo.gmail_msg_key(uid, i)) for i in ids]
             todo = [(i, k) for i, k in todo if k not in seen]
@@ -201,10 +213,11 @@ class GmailSync:
                 try:
                     status, items = await self._process(http, user, msg_id, passwords)
                 except BillingError as exc:
-                    results.append({"status": "quota", "message": str(exc)})
-                    return self._report(counts, results, len(todo) - done, quota=True)
-                except (httpx.HTTPError, KeyError, ValueError):
-                    status, items = "failed", [{"status": "failed", "message": "Could not read this email."}]
+                    results.append({"status": "quota", "reason": str(exc)})
+                    return self._report(found, counts, results, len(todo) - done, quota=True)
+                except (httpx.HTTPError, KeyError, ValueError) as exc:
+                    status = "failed"
+                    items = [{"status": "failed", "reason": f"Could not read this email ({type(exc).__name__})."}]
                 counts[status] = counts.get(status, 0) + 1
                 results += items
                 await self.accounts._t(self.repo.mark_gmail_seen, uid, key, status)
@@ -212,12 +225,13 @@ class GmailSync:
         remaining = len(todo) - done
         if remaining == 0:
             await self.accounts._t(self.repo.set_gmail_synced, uid, now())
-        return self._report(counts, results, remaining)
+        return self._report(found, counts, results, remaining)
 
     @staticmethod
-    def _report(counts, results, remaining, quota=False) -> dict:
-        return {"counts": counts, "results": results[-50:], "remaining": remaining,
-                "done": remaining == 0 or quota, "quota_reached": quota}
+    def _report(found, counts, results, remaining, quota=False) -> dict:
+        return {"found": found, "counts": counts, "results": results[-60:],
+                "remaining": remaining, "done": remaining == 0 or quota,
+                "quota_reached": quota}
 
     async def _process(self, http, user: dict, msg_id: str, passwords: list[str]):
         r = rules()
@@ -225,18 +239,36 @@ class GmailSync:
         resp.raise_for_status()
         msg = resp.json()
         info = r.headers_info(msg)
-        subject = info["subject"][:120]
-        if not r._is_allowed_sender(info["sender"]) or not r._is_credit_card_email(
-                info["subject"], info["snippet"]):
-            return "skipped", []
-        items, status = [], "skipped"
+        base = {"subject": info["subject"][:140] or "(no subject)", "date": info["date"]}
+
+        def skipped(reason: str):
+            return "skipped", [{**base, "status": "skipped", "reason": reason}]
+
+        if not r._is_allowed_sender(info["sender"]):
+            domain = info["sender"].split("@")[-1][:60] or "unknown sender"
+            return skipped(f"Sender {domain} is not on the bank list")
+        if not r._is_credit_card_email(info["subject"], info["snippet"]):
+            return skipped("Not a credit card statement (savings, loan or deposit)")
+
+        items, status = [], None
         rank = {"skipped": 0, "duplicate": 1, "failed": 2, "locked": 3, "imported": 4}
         for part in r._get_all_parts(msg.get("payload", {})):
             filename = part.get("filename", "")
             att_id = (part.get("body") or {}).get("attachmentId")
-            if not filename.lower().endswith(".pdf") or not att_id or r._is_irrelevant_attachment(filename):
+            if not filename.lower().endswith(".pdf") or not att_id:
                 continue
-            if (part.get("body") or {}).get("size", 0) > service.MAX_PDF_BYTES * 1.4:
+            if r._is_irrelevant_attachment(filename):
+                items.append({**base, "status": "skipped", "file": filename,
+                              "reason": f"{filename} is not a statement"})
+                status = status or "skipped"
+
+                continue
+            size = (part.get("body") or {}).get("size", 0)
+            if size > service.MAX_PDF_BYTES:
+                items.append({**base, "status": "failed", "file": filename,
+                              "reason": f"Attachment is {size // (1024 * 1024)} MB, over the "
+                                        f"{service.MAX_PDF_BYTES // (1024 * 1024)} MB limit"})
+                status = "failed" if status != "imported" else status
                 continue
             a = await http.get(f"{GMAIL_API}/messages/{msg_id}/attachments/{att_id}")
             a.raise_for_status()
@@ -245,20 +277,31 @@ class GmailSync:
             if bank == "unknown":
                 bank = (r._identify_card_info(info["subject"], filename)[1]) or "unknown"
             if is_irrelevant_statement_text(extract_pdf_preview_text(pdf_bytes=pdf, max_pages=2)):
+                items.append({**base, "status": "skipped", "file": filename,
+                              "reason": "Document is not a credit card statement"})
+                status = status or "skipped"
                 continue
             try:
                 res = await self.accounts.upload_statement(
-                    user, pdf, passwords, None if bank == "unknown" else bank, "gmail")
+                    user, pdf, passwords, None if bank == "unknown" else bank, "gmail",
+                    trusted_source=True)
                 st = "duplicate" if res["duplicate"] else "imported"
-                items.append({"status": st, "subject": subject, "date": info["date"],
-                              "bank": res.get("bank_name") or bank,
-                              "transactions": res["statement"].get("transaction_count")})
+                item = {**base, "status": st, "file": filename,
+                        "bank": res.get("bank_name") or bank,
+                        "transactions": res["statement"].get("transaction_count"),
+                        "spend": res["statement"].get("total_debits")}
+                warn = (res.get("warnings") or [None])[0]
+                if st == "imported" and warn:
+                    item["reason"] = warn
+                items.append(item)
             except service.StmtForgeError as exc:
                 locked = "password" in str(exc).lower()
                 st = "locked" if locked else "failed"
-                items.append({"status": st, "subject": subject, "date": info["date"], "bank": bank,
-                              "message": ("Password-protected: add your PDF password hints."
-                                          if locked else str(exc)[:200])})
-            if rank[st] > rank[status]:
+                items.append({**base, "status": st, "file": filename, "bank": bank,
+                              "reason": ("Password-protected and none of your hints opened it"
+                                         if locked else str(exc)[:200])})
+            if status is None or rank[st] > rank[status]:
                 status = st
+        if status is None:
+            return skipped("No statement PDF attached")
         return status, items

@@ -104,7 +104,9 @@ This runs at $0: Vercel Hobby for the app (Mumbai `bom1`, HTTPS on
 | Plain env | `OWNER_EMAILS`, `STMTFORGE_BASE_URL=https://stmtforge.vercel.app`, `STMTFORGE_ENV=prod`, `TRUST_PROXY=1`, `PARSE_CONCURRENCY=2` |
 
 Limits on the free tiers:
-- Vercel request bodies max out at 4.5 MB, so PDFs are capped at 3 MB.
+- Vercel request bodies max out at 4.5 MB, so browser uploads are capped at
+  3 MB (`STMTFORGE_MAX_UPLOAD_PDF_BYTES`). Gmail fetches happen server-side and
+  keep the full 10 MB parser limit (`STMTFORGE_MAX_PDF_BYTES`).
 - Rate limits are per function instance; add Upstash Redis as `REDIS_URL` for global limits.
 - Supabase Free pauses after a week without activity; any request wakes it.
 
@@ -114,9 +116,15 @@ Limits on the free tiers:
 returns through the same `/auth/google/callback` (no extra redirect URI). The
 refresh token and the user's PDF password hints are stored AES-GCM encrypted in
 `user_secrets`. `POST /api/gmail/sync` reuses the local fetcher's rules
-(`stmtforge.gmail.rules.GmailRules`: keywords, bank sender domains, exclusions,
-attachment filters), parses PDFs in memory and works in 35-second batches; the
-client repeats the call while `remaining > 0`. Processed messages are recorded
+(`stmtforge.gmail.rules.GmailRules`). The Gmail query is the local one verbatim
+— `after: has:attachment filename:pdf (keywords)` — with senders filtered after
+the search rather than inside it, so an email from a bank that isn't on the list
+is reported with a reason instead of vanishing. The response carries `found`
+(messages matching), per-status counts and one logged line per message, so the
+UI can show "N of M scanned" and why anything was skipped. PDFs are parsed in
+memory in 35-second batches; the client repeats the call while `remaining > 0`.
+`months` overrides the window (default: 24 months on a first run, incremental
+after that, 48 months for a full rescan). Processed messages are recorded
 only as HMACs in `gmail_seen`. Claude can run the same import through the
 `sync_gmail_statements` tool.
 
