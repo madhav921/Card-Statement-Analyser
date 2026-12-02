@@ -90,7 +90,25 @@ idempotent by event id) upgrades or downgrades the user. Pro lasts until
 The cloud image installs no Streamlit or Plotly; `deploy/requirements-cloud.txt`
 holds only what the server needs.
 
-## Deploy
+## Free deployment: Vercel + Supabase
+
+This runs at $0: Vercel Hobby for the app (Mumbai `bom1`, HTTPS on
+`*.vercel.app`) and Supabase Free for Postgres (Mumbai `ap-south-1`).
+
+| Piece | Setting |
+|---|---|
+| Vercel project | `stmtforge`, Root Directory `deploy/vercel` (see `deploy/vercel/`: `build.sh` bundles the server code + card rules, `index.py` exposes `app`) |
+| Database | Supabase project `stmtforge`; role `stmtforge_app` (non-superuser, no BYPASSRLS) owning schema `stmtforge`, which the Supabase Data API doesn't expose |
+| `DATABASE_URL` | Transaction pooler, from Supabase → Connect → Transaction pooler: `postgresql://stmtforge_app.<project-ref>:<password>@<pooler-host>:6543/postgres` |
+| Secrets (Vercel, type Sensitive) | `STMTFORGE_SECRET_KEY`, `STMTFORGE_DATA_KEY`, `METRICS_TOKEN`, `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| Plain env | `STMTFORGE_BASE_URL=https://stmtforge.vercel.app`, `STMTFORGE_ENV=prod`, `TRUST_PROXY=1`, `PARSE_CONCURRENCY=2` |
+
+Limits on the free tiers:
+- Vercel request bodies max out at 4.5 MB, so PDFs are capped at 3 MB.
+- Rate limits are per function instance; add Upstash Redis as `REDIS_URL` for global limits.
+- Supabase Free pauses after a week without activity; any request wakes it.
+
+## Deploy (VPS)
 
 ```bash
 # on a fresh Ubuntu VPS with DNS for your domain pointing at it
