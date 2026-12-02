@@ -302,7 +302,10 @@ def test_audit_hardening_http(server):
         sock.sendall((f"POST /api/statements HTTP/1.1\r\nHost: {host}\r\nCookie: sf_session={sess}\r\n"
                       f"X-CSRF-Token: {csrf}\r\nContent-Type: application/json\r\n"
                       "Content-Length: 1000000000\r\nConnection: close\r\n\r\n{}").encode())
-        reply = sock.recv(4096).decode()
+        reply = b""
+        while chunk := sock.recv(4096):
+            reply += chunk
+        reply = reply.decode()
     assert " 400 " in reply.split("\r\n")[0] and "too large" in reply.lower()
     # open redirect via backslash is neutralised
     r = httpx.get(base + "/auth/dev", params={"email": "x@example.com", "next": "/\\evil.com"},
