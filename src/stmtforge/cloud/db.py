@@ -7,6 +7,7 @@ rest (AES-GCM, see security.FieldCipher). Users can export or erase everything.
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -28,7 +29,9 @@ from sqlalchemy import (
     create_engine,
     event,
 )
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from sqlalchemy.pool import NullPool
 
 metadata = MetaData()
 
@@ -156,11 +159,41 @@ def get_engine(url: str) -> Engine:
             url = "postgresql://" + url[len("postgres://"):]
         if url.startswith("postgresql://"):
             url = "postgresql+psycopg://" + url[len("postgresql://"):]
-        engine = create_engine(url, pool_size=10, max_overflow=10, pool_pre_ping=True,
-                               pool_recycle=1800)
+        connect_args: dict = {"connect_timeout": 10}
+        if "sslmode=" not in url and not any(h in url for h in ("@localhost", "@127.0.0.1", "@postgres:", "@postgres/")):
+            connect_args["sslmode"] = "require"  # managed Postgres: always TLS
+        if ":6543" in url or "pooler." in url:
+            # Behind PgBouncer in transaction mode (Supabase/Neon poolers):
+            # server-side prepared statements must be off.
+            connect_args["prepare_threshold"] = None
+        if os.getenv("DB_POOL", "").lower() == "null" or os.getenv("VERCEL"):
+            # Serverless: each instance is short-lived; let the external pooler pool.
+            engine = create_engine(url, poolclass=NullPool, connect_args=connect_args)
+        else:
+            engine = create_engine(url, pool_size=10, max_overflow=10, pool_pre_ping=True,
+                                   pool_recycle=1800, connect_args=connect_args)
     return engine
 
 
 def init_db(engine: Engine) -> None:
     """Create tables if missing. Schema changes after v1 go through Alembic."""
     metadata.create_all(engine)
+    if engine.dialect.name == "postgresql":
+        _lock_down_postgres(engine)
+
+
+def _lock_down_postgres(engine: Engine) -> None:
+    """Defence in depth for hosted Postgres (e.g. Supabase, which publishes the
+    ``public`` schema through its REST API to the anon/authenticated roles).
+
+    Row-level security with no policies denies those roles every row; the app
+    connects as the table owner, which RLS does not restrict. Grants to the
+    API roles are revoked too, so the tables are invisible to the Data API.
+    """
+    with engine.begin() as c:
+        roles = {r[0] for r in c.execute(text(
+            "select rolname from pg_roles where rolname in ('anon','authenticated')"))}
+        for table in metadata.sorted_tables:
+            c.execute(text(f'ALTER TABLE "{table.name}" ENABLE ROW LEVEL SECURITY'))
+            for role in roles:
+                c.execute(text(f'REVOKE ALL ON TABLE "{table.name}" FROM {role}'))

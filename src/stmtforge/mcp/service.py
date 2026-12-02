@@ -39,6 +39,8 @@ from stmtforge.suggestor.spend_vector import (
 )
 
 MAX_PDF_BYTES = int(os.getenv("STMTFORGE_MAX_PDF_BYTES", str(10 * 1024 * 1024)))
+# Statements are a few pages; a cap stops crafted many-page PDFs from pinning a CPU.
+MAX_PDF_PAGES = int(os.getenv("STMTFORGE_MAX_PDF_PAGES", "60"))
 
 BANK_DISPLAY_NAMES = {
     "hdfc": "HDFC Bank",
@@ -113,6 +115,10 @@ def _unlock(src: Path, dst: Path, passwords: Iterable[str]) -> bool:
     for pw in tried:
         try:
             with pikepdf.open(str(src), password=pw) as pdf:
+                if len(pdf.pages) > MAX_PDF_PAGES:
+                    raise StmtForgeError(
+                        f"PDF has {len(pdf.pages)} pages; statements over {MAX_PDF_PAGES} "
+                        "pages are not supported.")
                 pdf.save(str(dst))
             return True
         except pikepdf.PasswordError:

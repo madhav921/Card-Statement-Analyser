@@ -334,7 +334,13 @@ class Repo:
                         T.usage.c.user_id == user_id, T.usage.c.period == p,
                         T.usage.c.event == event_name)).values(count=T.usage.c.count + 1))
 
+    def webhook_processed(self, event_id: str) -> bool:
+        with self.engine.connect() as c:
+            return c.execute(select(T.webhook_events.c.event_id).where(
+                T.webhook_events.c.event_id == event_id)).first() is not None
+
     def webhook_seen(self, event_id: str) -> bool:
+        """Mark ``event_id`` processed; True if it already was."""
         try:
             with self.engine.begin() as c:
                 c.execute(insert(T.webhook_events).values(event_id=event_id, received_at=now()))

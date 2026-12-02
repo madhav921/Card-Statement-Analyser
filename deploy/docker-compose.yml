@@ -94,9 +94,11 @@ services:
     profiles: [monitoring]
     image: grafana/grafana-oss:11.4.0
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-change-me}
-      GF_SERVER_ROOT_URL: https://${DOMAIN}/grafana/
-      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?GRAFANA_PASSWORD must be set in deploy/.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    # Not exposed publicly: reach it with `ssh -L 3000:127.0.0.1:3000 your-vps`.
+    ports: ["127.0.0.1:3000:3000"]
     volumes: [grafana_data:/var/lib/grafana]
 
 volumes: {caddy_data: {}, caddy_config: {}, pg_data: {}, prom_data: {}, grafana_data: {}}

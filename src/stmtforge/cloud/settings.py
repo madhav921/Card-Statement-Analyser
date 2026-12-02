@@ -72,14 +72,24 @@ def _key(name: str, *, required_in_prod: bool) -> bytes:
     return os.urandom(32) if os.getenv("STMTFORGE_ENV") == "test" else b"dev-key-do-not-use-in-prod-32by"[:32].ljust(32, b"!")
 
 
+def _is_local(url: str) -> bool:
+    from urllib.parse import urlparse
+    return (urlparse(url).hostname or "") in ("localhost", "127.0.0.1", "::1")
+
+
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
+    base_url = os.getenv("STMTFORGE_BASE_URL", "http://localhost:8000").rstrip("/")
+    # Fail closed: any deployment reachable on a real hostname is production,
+    # whatever STMTFORGE_ENV says, so dev keys and dev login can never leak there.
+    if not _is_local(base_url) and os.getenv("STMTFORGE_ENV") != "test":
+        os.environ["STMTFORGE_ENV"] = "prod"
     prod = os.getenv("STMTFORGE_ENV", "dev") == "prod"
     dev_login = os.getenv("STMTFORGE_DEV_LOGIN", "0") == "1"
     if prod and dev_login:
         raise RuntimeError("STMTFORGE_DEV_LOGIN must not be enabled in prod")
     return Settings(
-        base_url=os.getenv("STMTFORGE_BASE_URL", "http://localhost:8000").rstrip("/"),
+        base_url=base_url,
         database_url=os.getenv("DATABASE_URL", "sqlite:///data/stmtforge_cloud.db"),
         redis_url=os.getenv("REDIS_URL") or None,
         secret_key=_key("STMTFORGE_SECRET_KEY", required_in_prod=True),

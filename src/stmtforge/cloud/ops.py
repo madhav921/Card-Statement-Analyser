@@ -109,8 +109,8 @@ def _route_label(path: str) -> str:
 class EdgeMiddleware:
     """Security headers, rate limiting, metrics and access logs (no PII, no query strings)."""
 
-    def __init__(self, app, limiter: RateLimiter, trust_proxy: bool = True):
-        self.app, self.limiter, self.trust_proxy = app, limiter, trust_proxy
+    def __init__(self, app, limiter: RateLimiter, trust_proxy: bool = True, hsts: bool = False):
+        self.app, self.limiter, self.trust_proxy, self.hsts = app, limiter, trust_proxy, hsts
 
     def _client_ip(self, scope) -> str:
         if self.trust_proxy:
@@ -147,7 +147,10 @@ class EdgeMiddleware:
                     (b"x-frame-options", b"DENY"),
                     (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
                 ]
-                if not path.startswith("/mcp"):
+                has_csp = any(k.lower() == b"content-security-policy" for k, _ in headers)
+                if self.hsts:
+                    headers.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
+                if not path.startswith("/mcp") and not has_csp:
                     headers.append((b"content-security-policy",
                                     b"default-src 'self'; img-src 'self' data:; style-src 'self'; "
                                     b"script-src 'self'; connect-src 'self'; frame-ancestors 'none'; "

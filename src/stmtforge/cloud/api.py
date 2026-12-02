@@ -8,6 +8,7 @@ import binascii
 import csv
 import io
 import json
+import re
 from functools import wraps
 
 import httpx
@@ -23,6 +24,27 @@ from stmtforge.mcp import service
 from stmtforge.mcp.billing import BillingError, verify_razorpay_signature
 
 MAX_JSON = service.MAX_PDF_BYTES * 2
+
+
+async def read_limited(request: Request, limit: int) -> bytes:
+    """Read a request body, refusing more than ``limit`` bytes without buffering it all."""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > limit:
+        raise ValueError("Request too large.")
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > limit:
+            raise ValueError("Request too large.")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _csv_safe(value):
+    """Neutralise spreadsheet formula injection (CWE-1236) in exported cells."""
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
 
 
 def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Settings) -> list[Route]:
@@ -51,9 +73,7 @@ def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Set
         return deco
 
     async def body(request: Request) -> dict:
-        raw = await request.body()
-        if len(raw) > MAX_JSON:
-            raise ValueError("Request too large.")
+        raw = await read_limited(request, MAX_JSON)
         try:
             data = json.loads(raw or b"{}")
         except ValueError:
@@ -108,7 +128,7 @@ def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Set
         w = csv.DictWriter(buf, fieldnames=["date", "description", "amount", "type", "category",
                                             "bank", "statement_id"])
         w.writeheader()
-        w.writerows(txns)
+        w.writerows({k: _csv_safe(v) for k, v in t.items()} for t in txns)
         return Response(buf.getvalue(), media_type="text/csv", headers={
             "content-disposition": "attachment; filename=stmtforge-transactions.csv"})
 
@@ -203,7 +223,9 @@ def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Set
 
     @endpoint(write=True)
     async def revoke_token(request, user):
-        if not await accounts._t(repo.revoke_token_by_id, user["id"], request.path_params["tid"]):
+        tid = request.path_params["tid"]
+        if not re.fullmatch(r"[0-9a-f]{16}", tid) or not await accounts._t(
+                repo.revoke_token_by_id, user["id"], tid):
             raise ValueError("No such token.")
         return {"revoked": True}
 
@@ -225,29 +247,39 @@ def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Set
         return {"checkout_url": sub.get("short_url"), "subscription_id": sub["id"]}
 
     async def razorpay_webhook(request: Request):
-        raw = await request.body()
+        try:
+            raw = await read_limited(request, 256 * 1024)
+        except ValueError:
+            return JSONResponse({"error": "too large"}, status_code=413)
         if not verify_razorpay_signature(raw, request.headers.get("x-razorpay-signature", ""),
                                          settings.razorpay_webhook_secret or ""):
             return JSONResponse({"error": "bad signature"}, status_code=400)
         event_id = request.headers.get("x-razorpay-event-id")
-        if event_id and await accounts._t(repo.webhook_seen, event_id):
+        # Only completed events are recorded, so a failure below makes Razorpay's
+        # retry run the update again. Plan updates are idempotent, so a rare
+        # concurrent double delivery is harmless.
+        if event_id and await accounts._t(repo.webhook_processed, event_id):
             return JSONResponse({"result": "duplicate"})
-        payload = json.loads(raw)
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            return JSONResponse({"error": "bad json"}, status_code=400)
         sub = (((payload.get("payload") or {}).get("subscription") or {}).get("entity")) or {}
         uid = (sub.get("notes") or {}).get("user_id") or await accounts._t(
             repo.user_by_subscription, sub.get("id", ""))
         ev = payload.get("event", "")
-        if not uid:
-            return JSONResponse({"result": "ignored"})
-        if ev in ("subscription.activated", "subscription.charged", "subscription.resumed"):
+        result = "ignored"
+        if uid and ev in ("subscription.activated", "subscription.charged", "subscription.resumed"):
             # paid through current_end, plus 3 days' grace for the next charge
             expires = int(sub.get("current_end") or (now() + 31 * 86400)) + 3 * 86400
             await accounts._t(repo.set_plan, uid, "pro", expires, sub.get("id"))
-            return JSONResponse({"result": "pro"})
-        if ev in ("subscription.cancelled", "subscription.halted", "subscription.completed"):
+            result = "pro"
+        elif uid and ev in ("subscription.cancelled", "subscription.halted", "subscription.completed"):
             await accounts._t(repo.set_plan, uid, "free", None)
-            return JSONResponse({"result": "free"})
-        return JSONResponse({"result": "ignored"})
+            result = "free"
+        if event_id:
+            await accounts._t(repo.webhook_seen, event_id)
+        return JSONResponse({"result": result})
 
     R = Route
     return [

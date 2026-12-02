@@ -1,0 +1,25 @@
+# Vercel deployment of StmtForge Cloud (website, PWA API and Claude connector).
+# The project's Root Directory on Vercel is deploy/vercel. The build step copies
+# the server code from ../../src and the public card rules into this folder, so
+# the function bundle contains only what the server needs (no dashboard stack).
+[project]
+name = "stmtforge-cloud-vercel"
+version = "1.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "pikepdf>=8.0.0",
+    "pdfplumber>=0.10.0",
+    "pandas>=2.0.0",
+    "pyyaml>=6.0",
+    "python-dotenv>=1.0.0",
+    "mcp>=2.3,<3",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "redis>=5.0",
+    "prometheus-client>=0.20",
+    "cryptography>=42",
+    "httpx>=0.27",
+]
+
+[tool.vercel]
+entrypoint = "index:app"

@@ -104,7 +104,7 @@ def test_pages_and_pwa_assets(server):
     meta = httpx.get(base + "/.well-known/oauth-authorization-server").json()
     assert meta["registration_endpoint"].endswith("/register")
     assert "S256" in meta["code_challenge_methods_supported"]
-    assert httpx.get(base + "/metrics").status_code == 200
+    assert httpx.get(base + "/metrics").status_code == 200  # non-prod only
 
 
 def test_auth_required_and_csrf(server):
@@ -218,6 +218,8 @@ def _oauth_connect(base: str, browser: httpx.Client) -> dict:
     consent_url = r.headers["location"]
     page = browser.get(consent_url)
     assert "Allow" in page.text and "Claude" in page.text
+    csp = page.headers["content-security-policy"]
+    assert "form-action 'self' https://claude.ai" in csp and "frame-ancestors 'none'" in csp
     csrf = page.text.split("name='csrf' value='")[1].split("'")[0]
     req = parse_qs(urlparse(consent_url).query)["req"][0]
     r = browser.post(consent_url, data={"req": req, "csrf": csrf, "decision": "allow"},
@@ -269,6 +271,9 @@ def test_claude_connector_oauth_and_tools(server):
             assert best["best_of_my_cards"]["card_id"] == "sbi_cashback"
     anyio.run(main, tok["access_token"])
 
+    # OAuth tokens are scoped to /mcp; they don't open the REST API (e.g. DELETE /api/me)
+    assert httpx.get(base + "/api/me", headers={"authorization": f"Bearer {tok['access_token']}"}).status_code == 401
+
     # refresh rotation: old refresh token stops working
     new = httpx.post(base + "/token", data={"grant_type": "refresh_token",
                                             "refresh_token": tok["refresh_token"],
@@ -280,3 +285,46 @@ def test_claude_connector_oauth_and_tools(server):
     assert old.status_code == 400
     assert httpx.post(base + "/mcp", headers={"authorization": f"Bearer {tok['access_token']}"},
                       json={}).status_code == 401
+
+
+def test_audit_hardening_http(server):
+    base, pdfs = server
+    c, csrf = login(base, "audit@example.com")
+    h = {"x-csrf-token": csrf}
+    # logout is POST + CSRF only
+    assert c.get("/auth/logout").status_code == 405
+    # LIKE wildcards can't select tokens
+    assert c.delete("/api/tokens/" + "%" * 16, headers=h).status_code == 400
+    # oversized bodies are refused before being buffered
+    sess = c.cookies.get("sf_session")
+    host, port = base.split("//")[1].split(":")
+    with socket.create_connection((host, int(port))) as sock:
+        sock.sendall((f"POST /api/statements HTTP/1.1\r\nHost: {host}\r\nCookie: sf_session={sess}\r\n"
+                      f"X-CSRF-Token: {csrf}\r\nContent-Type: application/json\r\n"
+                      "Content-Length: 1000000000\r\nConnection: close\r\n\r\n{}").encode())
+        reply = sock.recv(4096).decode()
+    assert " 400 " in reply.split("\r\n")[0] and "too large" in reply.lower()
+    # open redirect via backslash is neutralised
+    r = httpx.get(base + "/auth/dev", params={"email": "x@example.com", "next": "/\\evil.com"},
+                  follow_redirects=False)
+    assert r.headers["location"] == "/app"
+    # CSV export neutralises formulas
+    from stmtforge.cloud.api import _csv_safe
+    assert _csv_safe("=HYPERLINK(1)") == "'=HYPERLINK(1)" and _csv_safe("SWIGGY") == "SWIGGY"
+    assert _csv_safe(-5.0) == -5.0
+    for p in ("/", "/app"):
+        assert "frame-ancestors 'none'" in httpx.get(base + p).headers["content-security-policy"]
+
+
+def test_postgres_tables_have_rls():
+    url = os.getenv("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Postgres only")
+    from sqlalchemy import text
+    from stmtforge.cloud.db import get_engine, init_db, metadata
+    eng = get_engine(url)
+    init_db(eng)
+    with eng.connect() as conn:
+        rows = dict(conn.execute(text(
+            "select relname, relrowsecurity from pg_class where relkind='r' and relnamespace='public'::regnamespace")).all())
+    assert all(rows.get(t.name) for t in metadata.sorted_tables), rows

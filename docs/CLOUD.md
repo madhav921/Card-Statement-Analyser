@@ -122,7 +122,7 @@ with `STMTFORGE_IMAGE=ghcr.io/madhav921/stmtforge-cloud:latest`.
 |---|---|
 | Status / logs | `docker compose ps` · `docker compose logs -f api` |
 | Scale API | `docker compose up -d --scale api=3` |
-| Monitoring | `docker compose --profile monitoring up -d` → `https://DOMAIN/grafana/` |
+| Monitoring | `docker compose --profile monitoring up -d`, then `ssh -L 3000:127.0.0.1:3000 your-vps` → http://localhost:3000 (Grafana is never exposed publicly) |
 | Restore backup | `docker compose exec -T postgres pg_restore -U stmtforge -d stmtforge --clean < backups/stmtforge-YYYY-MM-DD.dump` |
 | Rotate session secret | Change `STMTFORGE_SECRET_KEY` and restart. Users stay signed in; pending OAuth consents and CSRF tokens reset. |
 | Give a user Pro manually | `docker compose exec postgres psql -U stmtforge -c "update users set plan='pro', plan_expires_at=NULL where email='x@y.com'"` |

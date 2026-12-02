@@ -176,6 +176,10 @@ loaders.account = async () => {
   $("#upgrade").classList.toggle("hidden", ME.plan !== "free" || !CONFIG.billing);
 };
 $("#upgrade").addEventListener("click", async () => { const r = await api("/api/billing/subscribe", { method: "POST", body: {} }); location.href = r.checkout_url; });
+$("#logout").addEventListener("click", async () => {
+  await fetch("/auth/logout", { method: "POST", headers: { "x-csrf-token": CSRF || "" }, credentials: "same-origin" });
+  location.href = "/";
+});
 $("#delete-acct").addEventListener("click", async () => {
   if (prompt('This permanently deletes your account and all data. Type DELETE to confirm.') !== "DELETE") return;
   await api("/api/me", { method: "DELETE" }); location.href = "/";

@@ -41,7 +41,8 @@ class Accounts:
                 + ", ".join(b["name"] for b in service.supported_banks()) + ".")
         stmt = await self._t(self.repo.save_statement, user["id"], parsed["bank"], fp,
                              parsed["transactions"], source)
-        await self.quotas.record(user, EVENT_PARSE)
+        if not stmt["duplicate"]:  # a concurrent upload of the same file already paid
+            await self.quotas.record(user, EVENT_PARSE)
         return {"statement": _stmt_public(stmt), "duplicate": stmt["duplicate"],
                 "bank_name": parsed["bank_name"], "summary": parsed["summary"]}
 

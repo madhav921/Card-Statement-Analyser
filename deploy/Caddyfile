@@ -9,10 +9,6 @@
 	# Metrics stay internal (Prometheus scrapes api:8000 directly).
 	respond /metrics 404
 
-	handle_path /grafana/* {
-		reverse_proxy grafana:3000
-	}
-
 	@static path /static/*
 	header @static Cache-Control "public, max-age=86400"
 

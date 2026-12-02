@@ -17,7 +17,7 @@ import html
 import json
 import secrets
 import time
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 import anyio
 import httpx
@@ -61,11 +61,15 @@ class StmtForgeOAuthProvider:
         return OAuthClientInformationFull.model_validate(info) if info else None
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
-        for uri in client_info.redirect_uris or []:
-            u = str(uri)
-            if not (u.startswith("https://") or u.startswith("http://localhost")
-                    or u.startswith("http://127.0.0.1")):
-                raise RegistrationError("invalid_redirect_uri", "redirect_uris must use https")
+        uris = [str(u) for u in (client_info.redirect_uris or [])]
+        if not uris:
+            raise RegistrationError("invalid_redirect_uri", "at least one redirect_uri is required")
+        for uri in uris:
+            if not is_allowed_redirect_uri(uri):
+                raise RegistrationError(
+                    "invalid_redirect_uri",
+                    "redirect_uris must be https, http on a loopback address, or a "
+                    "private-use scheme (RFC 8252)")
         await _run(self.repo.save_client, client_info.client_id,
                    client_info.model_dump(mode="json", exclude_none=True))
 
@@ -154,7 +158,8 @@ class WebAuth:
                 return await _run(self.repo.get_user, row["user_id"])
         auth = request.headers.get("authorization", "")
         if auth.lower().startswith("bearer "):
-            row = await _run(self.repo.get_token, auth[7:].strip(), ("personal", "access"))
+            # OAuth access tokens are scoped to /mcp; only personal tokens work here.
+            row = await _run(self.repo.get_token, auth[7:].strip(), ("personal",))
             if row:
                 return await _run(self.repo.get_user, row["user_id"])
         return None
@@ -233,6 +238,8 @@ class WebAuth:
         return await self._login(user, request.query_params.get("next", "/app"))
 
     async def logout(self, request: Request) -> Response:
+        if request.method != "POST" or not self.csrf_ok(request):
+            return JSONResponse({"error": "use POST with X-CSRF-Token"}, status_code=405)
         raw = request.cookies.get(SESSION_COOKIE)
         if raw:
             await _run(self.repo.delete_token, raw)
@@ -255,18 +262,27 @@ class WebAuth:
         params = req["params"]
         session = request.cookies.get(SESSION_COOKIE, "")
         if request.method == "GET":
+            redirect_src = _csp_source(params["redirect_uri"])
             name = html.escape(client.get("client_name") or "An AI application")
-            return _page(
+            target = html.escape(urlparse(params["redirect_uri"]).netloc
+                                 or urlparse(params["redirect_uri"]).scheme)
+            resp = _page(
                 "Connect to StmtForge",
                 f"<p><b>{name}</b> wants to access your StmtForge account "
                 f"({html.escape(user['email'])}): read your parsed statements and spend "
                 "insights, upload statements and run card recommendations.</p>"
-                "<p>You can disconnect it any time from Account → Connected apps.</p>"
+                f"<p class='small muted'>After you approve, you'll return to <b>{target}</b>. "
+                "Only continue if you started this from that app.</p>"
+                "<p>You can disconnect it any time from App → Connect.</p>"
                 f"<form method='post'><input type='hidden' name='req' value='{html.escape(rid)}'>"
                 f"<input type='hidden' name='csrf' value='{self.signer.csrf_for(session)}'>"
                 "<button name='decision' value='allow' class='btn primary'>Allow</button> "
                 "<button name='decision' value='deny' class='btn'>Deny</button></form>",
                 raw=True)
+            resp.headers["content-security-policy"] = (
+                "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+                f"frame-ancestors 'none'; form-action 'self' {redirect_src}")
+            return resp
         form = await request.form()
         if not secrets.compare_digest(str(form.get("csrf", "")), self.signer.csrf_for(session)):
             return _page("Request blocked", "Security check failed; try again.", 400)
@@ -285,8 +301,45 @@ class WebAuth:
                                 status_code=303)
 
 
+def _csp_source(uri: str) -> str:
+    """CSP source expression for an (already validated) redirect URI."""
+    u = urlparse(uri)
+    if u.scheme in ("http", "https"):
+        return f"{u.scheme}://{u.netloc}"
+    return f"{u.scheme}:"
+
+
+_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
+_FORBIDDEN_SCHEMES = {"javascript", "data", "file", "vbscript", "about", "blob", "http", "https"}
+
+
+def is_allowed_redirect_uri(uri: str) -> bool:
+    """OAuth 2.1 / RFC 8252 redirect rules.
+
+    * https to any host (web clients such as claude.ai),
+    * http only to an actual loopback host (native/CLI clients),
+    * private-use schemes like ``com.example.app:/cb`` (must contain a dot),
+    never fragments, userinfo, or script-capable schemes.
+    """
+    try:
+        u = urlparse(uri)
+        host = (u.hostname or "").lower()
+    except ValueError:
+        return False
+    if u.fragment or "@" in (u.netloc or ""):
+        return False
+    scheme = (u.scheme or "").lower()
+    if scheme == "https":
+        return bool(host)
+    if scheme == "http":
+        return host in _LOOPBACK_HOSTS
+    return bool(scheme) and "." in scheme and scheme not in _FORBIDDEN_SCHEMES
+
+
 def _safe_next(url: str | None) -> str:
-    if not url or not url.startswith("/") or url.startswith("//"):
+    """Same-origin relative paths only (blocks //host, /\\host and control chars)."""
+    if (not url or not url.startswith("/") or url.startswith("//") or "\\" in url
+            or any(ord(ch) < 32 for ch in url)):
         return "/app"
     return url
 

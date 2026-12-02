@@ -6,4 +6,6 @@ COPY pyproject.toml README.md LICENSE MANIFEST.in ./
 COPY src ./src
 RUN pip install --no-cache-dir --no-deps .
 ENV STMTFORGE_CARDS_DIR=/opt/cards/rules/cards
+RUN useradd --system --uid 10001 stmtforge
+USER stmtforge
 CMD ["python", "-m", "stmtforge.mcp.apify_main"]

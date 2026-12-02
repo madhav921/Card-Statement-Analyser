@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import os
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -55,8 +56,13 @@ def create_app(settings: Settings | None = None):
             return JSONResponse({"status": "db unavailable"}, status_code=503)
 
     async def metrics(request: Request):
-        if s.metrics_token and request.headers.get("authorization") != f"Bearer {s.metrics_token}":
-            return JSONResponse({"error": "forbidden"}, status_code=403)
+        # Without a token, metrics are only served outside production.
+        if s.metrics_token:
+            if not secrets.compare_digest(request.headers.get("authorization", ""),
+                                          f"Bearer {s.metrics_token}"):
+                return JSONResponse({"error": "forbidden"}, status_code=403)
+        elif os.getenv("STMTFORGE_ENV") == "prod":
+            return JSONResponse({"error": "not found"}, status_code=404)
         body, ctype = metrics_payload()
         return Response(body, media_type=ctype)
 
@@ -87,7 +93,7 @@ def create_app(settings: Settings | None = None):
         Route("/auth/google/start", web.google_start),
         Route("/auth/google/callback", web.google_callback),
         Route("/auth/dev", web.dev_login),
-        Route("/auth/logout", web.logout, methods=["GET", "POST"]),
+        Route("/auth/logout", web.logout, methods=["POST"]),
         Route("/oauth/consent", web.consent, methods=["GET", "POST"]),
         *build_api_routes(repo, accounts, web, s),
         Mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static"),
@@ -122,4 +128,5 @@ def create_app(settings: Settings | None = None):
     app.router.lifespan_context = lifespan
     app.state.repo = repo
     return EdgeMiddleware(app, RateLimiter(s.redis_url),
-                          trust_proxy=os.getenv("TRUST_PROXY", "1") == "1")
+                          trust_proxy=os.getenv("TRUST_PROXY", "1") == "1",
+                          hsts=s.secure_cookies)
