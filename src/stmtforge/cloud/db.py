@@ -216,6 +216,10 @@ def _lock_down_postgres(engine: Engine) -> None:
         roles = {r[0] for r in c.execute(text(
             "select rolname from pg_roles where rolname in ('anon','authenticated')"))}
         for table in metadata.sorted_tables:
-            c.execute(text(f'ALTER TABLE "{table.name}" ENABLE ROW LEVEL SECURITY'))
+            # table.name is from our own fixed SQLAlchemy metadata, not user
+            # input; DDL identifiers can't be bound as query parameters.
+            c.execute(text(f'ALTER TABLE "{table.name}" ENABLE ROW LEVEL SECURITY'))  # nosemgrep: avoid-sqlalchemy-text
             for role in roles:
-                c.execute(text(f'REVOKE ALL ON TABLE "{table.name}" FROM {role}'))
+                # role is drawn from the allowlisted query above (literally
+                # 'anon'/'authenticated' only), not from user input.
+                c.execute(text(f'REVOKE ALL ON TABLE "{table.name}" FROM {role}'))  # nosemgrep: avoid-sqlalchemy-text
