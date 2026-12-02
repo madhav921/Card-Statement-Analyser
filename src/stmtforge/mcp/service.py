@@ -655,3 +655,80 @@ def get_card(card_id: str) -> dict[str, Any]:
     if card is None:
         raise StmtForgeError(f"Unknown card id '{card_id}'. Use `list_cards`.")
     return card
+
+
+# ── Insights (parity with the local Streamlit dashboard) ────────────────────
+
+def recurring_spend(transactions: list[dict], min_months: int = 3) -> list[dict]:
+    """Merchants charged in at least ``min_months`` distinct months: the
+    subscriptions and standing payments the local dashboard surfaces."""
+    groups: dict[str, dict] = {}
+    for t in transactions:
+        if t.get("type") != "debit":
+            continue
+        key = (t.get("merchant") or _extract_merchant(t.get("description", "")) or "").strip()
+        if not key:
+            continue
+        d = str(t.get("date") or "")
+        g = groups.setdefault(key, {"merchant": key, "category": t.get("category"),
+                                    "months": set(), "amounts": [], "last_date": ""})
+        g["months"].add(d[:7])
+        g["amounts"].append(float(t.get("amount") or 0))
+        g["last_date"] = max(g["last_date"], d)
+    out = []
+    for g in groups.values():
+        if len(g["months"]) < min_months:
+            continue
+        avg = sum(g["amounts"]) / len(g["amounts"])
+        out.append({"merchant": g["merchant"], "category": g["category"],
+                    "months_active": len(g["months"]), "average": round(avg, 2),
+                    "estimated_annual": round(avg * 12, 2), "last_date": g["last_date"]})
+    out.sort(key=lambda r: r["estimated_annual"], reverse=True)
+    return out
+
+
+def spend_insights(transactions: list[dict]) -> dict:
+    """Month-on-month movement, the categories behind it, and recurring spend."""
+    debits = [t for t in transactions if t.get("type") == "debit"]
+    by_month: dict[str, float] = defaultdict(float)
+    cat_month: dict[tuple, float] = defaultdict(float)
+    for t in debits:
+        m = str(t.get("date") or "")[:7]
+        if not m:
+            continue
+        by_month[m] += float(t.get("amount") or 0)
+        cat_month[(m, t.get("category") or "Other")] += float(t.get("amount") or 0)
+    months = sorted(by_month)
+    notes: list[dict] = []
+    if len(months) >= 2:
+        cur, prev = months[-1], months[-2]
+        a, b = by_month[cur], by_month[prev]
+        if b > 0:
+            pct = (a - b) / b * 100
+            notes.append({"kind": "month_on_month", "month": cur, "previous_month": prev,
+                          "amount": round(a, 2), "previous_amount": round(b, 2),
+                          "change_pct": round(pct, 1),
+                          "text": f"{abs(pct):.0f}% {'more' if pct > 0 else 'less'} in {cur} "
+                                  f"than {prev}: ₹{a:,.0f} against ₹{b:,.0f}"})
+        moves = []
+        cats = {c for (m, c) in cat_month if m in (cur, prev)}
+        for c in cats:
+            x, y = cat_month.get((cur, c), 0.0), cat_month.get((prev, c), 0.0)
+            # Only movements worth reading about: a real rupee change, not a
+            # category that happened to stay flat.
+            if max(x, y) >= 500 and abs(x - y) >= max(200, 0.05 * max(x, y)):
+                moves.append((x - y, c, x, y))
+        moves.sort(key=lambda r: abs(r[0]), reverse=True)
+        for delta, c, x, y in moves[:3]:
+            notes.append({"kind": "category_move", "category": c, "change": round(delta, 2),
+                          "amount": round(x, 2), "previous_amount": round(y, 2),
+                          "text": f"{c}: ₹{abs(delta):,.0f} {'more' if delta > 0 else 'less'} "
+                                  f"than last month"})
+    if by_month:
+        peak = max(by_month, key=lambda m: by_month[m])
+        notes.append({"kind": "peak_month", "month": peak, "amount": round(by_month[peak], 2),
+                      "text": f"Highest month so far: {peak} at ₹{by_month[peak]:,.0f}"})
+    rec = recurring_spend(transactions)
+    return {"notes": notes, "recurring": rec[:15],
+            "recurring_annual_estimate": round(sum(r["estimated_annual"] for r in rec), 2),
+            "months_covered": len(months)}

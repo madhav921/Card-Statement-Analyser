@@ -39,7 +39,7 @@ GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE = "https://oauth2.googleapis.com/revoke"
 TIME_BUDGET = 35.0          # seconds of work per sync call (serverless limit is 60)
 MAX_LIST = 600              # message ids considered per sync run
-MAX_PASSWORDS = 80
+MAX_PASSWORDS = 220
 FIRST_RUN_MONTHS = 24       # how far back a first import looks
 FULL_RESCAN_MONTHS = 48
 
@@ -94,25 +94,54 @@ def public_profile(p: dict) -> dict:
 
 
 def password_candidates(p: dict) -> list[str]:
-    """Indian card statements are locked with name/DOB/PAN/card-digit combos."""
-    names = []
-    if p.get("name"):
-        first = p["name"].split()[0]
-        names = list(dict.fromkeys([first[:4], first[:4].upper(), first[:4].lower(), first]))
-    dobs = _generate_dob_patterns(p["dob"]) if p.get("dob") else []
-    cfg = {"pdf_passwords": {"dob_patterns": dobs, "pan_numbers": [p["pan"]] if p.get("pan") else [],
-                             "name_passwords": names, "custom_passwords": p.get("custom", [])}}
-    pw = get_all_passwords(cfg)
+    """Password guesses for a locked statement, in rough order of likelihood.
+
+    Indian issuers build the password from the cardholder's name, date of birth,
+    PAN or card digits, and each one does it differently: HDFC and ICICI use the
+    first four letters of the name plus DDMM, SBI Card uses DDMMYYYY, Amex uses
+    the surname plus the last four digits, and so on. Rather than guess the
+    issuer, every common combination of what the user saved is tried.
+    """
     dob = p.get("dob", "")
-    for n in names:                                   # HDFC/ICICI/Axis: NAME + DDMM
-        if dob:
-            pw += [f"{n.upper()}{dob[:4]}", f"{n.lower()}{dob[:4]}"]
-    for l4 in p.get("card_last4", []):                # SBI Card: DDMMYYYY + last 4
-        if dob:
-            pw += [f"{dob}{l4}", f"{dob[:4]}{l4}"]
-        for n in names:
-            pw += [f"{n.upper()}{l4}", f"{n.lower()}{l4}"]
-    return list(dict.fromkeys(x for x in pw if x))[:MAX_PASSWORDS]
+    dd, mm, yyyy = (dob[:2], dob[2:4], dob[4:]) if len(dob) == 8 else ("", "", "")
+    yy = yyyy[2:] if yyyy else ""
+    pan = p.get("pan", "")
+    last4s = p.get("card_last4", [])
+
+    words = [w for w in re.split(r"\s+", p.get("name", "")) if w]
+    stems: list[str] = []
+    for w in ([words[0]] if words else []) + ([words[-1]] if len(words) > 1 else []):
+        stems += [w[:4], w[:5], w]
+    if len(words) > 1:
+        stems.append("".join(words))
+    names: list[str] = []
+    for stem in stems:
+        names += [stem.upper(), stem.lower(), stem.capitalize()]
+
+    dates = [d for d in (dob, dd + mm, dd + mm + yy, yyyy + mm + dd, mm + dd + yyyy,
+                         dd + mm + yyyy, yyyy) if d]
+    pans = [pan, pan.lower()] if pan else []
+
+    out: list[str] = []
+    out += p.get("custom", [])              # whatever the user typed wins
+    out += [n + (dd + mm) for n in names]   # HDFC / ICICI / Axis / IDFC / Kotak
+    out += dates                            # SBI Card / Yes / Federal / CSB
+    out += pans
+    for n in names:                         # Amex and similar: name + card digits
+        out += [n + l for l in last4s]
+    for d in (dd + mm, dob):
+        out += [d + l for l in last4s if d] + [l + d for l in last4s if d]
+    out += [n + d for n in names for d in dates if d != dd + mm]
+    out += [pn + d for pn in pans for d in dates]
+    out += [pn[:5] + (dd + mm) for pn in pans if len(pn) >= 5 and dd]
+    out += last4s
+    out += names
+    # Anything the shared local generator produces that we have not already.
+    out += get_all_passwords({"pdf_passwords": {
+        "dob_patterns": _generate_dob_patterns(dob) if dob else [],
+        "pan_numbers": [pan] if pan else [], "name_passwords": names[:6],
+        "custom_passwords": p.get("custom", [])}})
+    return list(dict.fromkeys(x for x in out if x))[:MAX_PASSWORDS]
 
 
 # ── sync ─────────────────────────────────────────────────────────────────────
@@ -123,8 +152,10 @@ class GmailSync:
 
     async def status(self, user: dict) -> dict:
         link = await self.accounts._t(self.repo.gmail_link, user["id"])
+        seen = await self.accounts._t(self.repo.gmail_seen_counts, user["id"]) if link else {}
         return {"available": self.s.google_enabled, "connected": bool(link),
-                "email": link and link["email"], "last_sync": link and link["last_sync"]}
+                "email": link and link["email"], "last_sync": link and link["last_sync"],
+                "seen": seen}
 
     async def _access_token(self, user: dict, http: httpx.AsyncClient) -> str:
         link = await self.accounts._t(self.repo.gmail_link, user["id"])
@@ -189,12 +220,18 @@ class GmailSync:
                 break
         return ids[:MAX_LIST]
 
-    async def sync(self, user: dict, full: bool = False, months: int | None = None) -> dict:
+    async def sync(self, user: dict, full: bool = False, months: int | None = None,
+                   recheck: bool = False) -> dict:
         started = time.monotonic()
         uid = user["id"]
         link = await self.accounts._t(self.repo.gmail_link, uid)
         if not link:
             raise GmailError("Gmail is not connected. Connect it from the Import tab first.")
+        if recheck:
+            # Statements skipped or locked on an earlier pass get another look;
+            # ones already imported stay out of the way (they would dedupe anyway).
+            await self.accounts._t(self.repo.clear_gmail_seen, uid,
+                                   ("skipped", "locked", "failed"))
         passwords = password_candidates(await self.accounts._t(self.repo.pdf_profile, uid))
         results: list[dict] = []
         counts: dict[str, int] = {}

@@ -243,3 +243,39 @@ def test_full_parse_has_no_warning(env, tmp_path, monkeypatch):
     imported = [r for r in out["results"] if r["status"] == "imported"]
     assert imported and not imported[0].get("reason")
     assert imported[0]["transactions"] == 8
+
+
+def test_recheck_clears_earlier_skips(env, tmp_path, monkeypatch):
+    """Statements skipped or locked before get another look; imports do not."""
+    s, repo, accounts = env
+    transport, _ = _fake_gmail(tmp_path)
+    _patch_client(monkeypatch, transport)
+    user = repo.upsert_google_user("g-11", "i@example.com", "I")
+    repo.set_gmail_link(user["id"], "i@gmail.com", "rt")
+    sync = gm.GmailSync(repo, accounts, s)
+    anyio.run(sync.sync, user)
+    assert repo.gmail_seen_counts(user["id"]) == {"imported": 1, "skipped": 2}
+
+    again = anyio.run(lambda: sync.sync(user, False, None, True))
+    assert again["counts"].get("skipped") == 2          # the two skips were re-read
+    assert "imported" not in again["counts"]            # the import was left alone
+    assert repo.gmail_seen_counts(user["id"]) == {"imported": 1, "skipped": 2}
+
+
+def test_insights_report_movement_and_recurring():
+    from stmtforge.mcp import service
+    txns = []
+    for month, netflix in (("08", 649), ("09", 649), ("10", 649)):
+        txns += [{"date": f"2026-{month}-05", "description": "NETFLIX", "merchant": "netflix",
+                  "amount": netflix, "type": "debit", "category": "Subscriptions"}]
+    txns += [{"date": "2026-09-10", "description": "SWIGGY", "merchant": "swiggy",
+              "amount": 1000, "type": "debit", "category": "Food & Dining"},
+             {"date": "2026-10-10", "description": "SWIGGY", "merchant": "swiggy",
+              "amount": 3000, "type": "debit", "category": "Food & Dining"}]
+    out = service.spend_insights(txns)
+    kinds = {n["kind"] for n in out["notes"]}
+    assert {"month_on_month", "category_move", "peak_month"} <= kinds
+    rec = {r["merchant"]: r for r in out["recurring"]}
+    assert rec["netflix"]["months_active"] == 3
+    assert rec["netflix"]["estimated_annual"] == 649 * 12
+    assert "swiggy" not in rec          # only two months, not recurring yet
