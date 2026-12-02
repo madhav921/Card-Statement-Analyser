@@ -24,7 +24,7 @@ from stmtforge.cloud.settings import Settings
 from stmtforge.mcp import service
 from stmtforge.mcp.billing import BillingError, verify_razorpay_signature
 
-MAX_JSON = service.MAX_PDF_BYTES * 2
+MAX_JSON = service.MAX_UPLOAD_PDF_BYTES * 2
 
 
 async def read_limited(request: Request, limit: int) -> bytes:
@@ -99,6 +99,7 @@ def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Set
                 "billing": settings.billing_enabled,
                 "plans": {k: vars(v) for k, v in settings.plans.items()},
                 "mcp_url": f"{settings.base_url}/mcp",
+                "max_upload_mb": service.MAX_UPLOAD_PDF_BYTES // (1024 * 1024),
                 "banks": service.supported_banks()}
 
     @endpoint(auth=False)
@@ -224,7 +225,9 @@ def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Set
     @endpoint(write=True)
     async def gmail_run(request, user):
         d = await body(request)
-        return await gmail.sync(user, full=bool(d.get("full")))
+        months = d.get("months")
+        return await gmail.sync(user, full=bool(d.get("full")),
+                                months=int(months) if months else None)
 
     @endpoint()
     async def pdf_profile(request, user):

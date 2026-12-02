@@ -391,9 +391,14 @@ class Repo:
             row = self._secrets_row(c, user_id)
         if not row or not row["gmail_refresh_enc"]:
             return None
+        try:
+            token = self.cipher.decrypt(row["gmail_refresh_enc"], "gmail:" + user_id)
+        except Exception:
+            # Unreadable (e.g. the data key was rotated): treat it as not linked
+            # so the user is asked to reconnect instead of hitting an error.
+            return None
         return {"email": row["gmail_email"], "connected_at": row["gmail_connected_at"],
-                "last_sync": row["gmail_last_sync"],
-                "refresh_token": self.cipher.decrypt(row["gmail_refresh_enc"], "gmail:" + user_id)}
+                "last_sync": row["gmail_last_sync"], "refresh_token": token}
 
     def set_gmail_link(self, user_id: str, email: str, refresh_token: str) -> None:
         self._upsert_secrets(user_id, gmail_email=email, gmail_connected_at=now(),
@@ -413,7 +418,10 @@ class Repo:
             row = self._secrets_row(c, user_id)
         if not row or not row["pdf_profile_enc"]:
             return {}
-        return json.loads(self.cipher.decrypt(row["pdf_profile_enc"], "pdf:" + user_id))
+        try:
+            return json.loads(self.cipher.decrypt(row["pdf_profile_enc"], "pdf:" + user_id))
+        except Exception:
+            return {}
 
     def set_pdf_profile(self, user_id: str, profile: dict) -> None:
         enc = self.cipher.encrypt(json.dumps(profile), "pdf:" + user_id) if profile else None

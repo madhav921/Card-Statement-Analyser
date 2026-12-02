@@ -24,7 +24,8 @@ class Accounts:
     # ── statements ───────────────────────────────────────────────────────────
 
     async def upload_statement(self, user: dict, pdf: bytes, passwords: list[str] | None,
-                               bank: str | None, source: str) -> dict:
+                               bank: str | None, source: str,
+                               trusted_source: bool = False) -> dict:
         fp = self.repo.fingerprint(user["id"], pdf)
         existing = await self._t(self.repo.find_statement_by_fingerprint, user["id"], fp)
         if existing:  # re-uploading the same file is free and stores nothing new
@@ -33,7 +34,8 @@ class Accounts:
         await self.quotas.check(user, EVENT_PARSE)
         start = time.perf_counter()
         parsed = await anyio.to_thread.run_sync(
-            lambda: service.parse_statement_bytes(pdf, passwords, bank), limiter=self._parse_slots)
+            lambda: service.parse_statement_bytes(pdf, passwords, bank, trusted_source),
+            limiter=self._parse_slots)
         PARSE_SECONDS.observe(time.perf_counter() - start)
         if not parsed["transactions"]:
             raise service.StmtForgeError(
@@ -44,7 +46,9 @@ class Accounts:
         if not stmt["duplicate"]:  # a concurrent upload of the same file already paid
             await self.quotas.record(user, EVENT_PARSE)
         return {"statement": _stmt_public(stmt), "duplicate": stmt["duplicate"],
-                "bank_name": parsed["bank_name"], "summary": parsed["summary"]}
+                "bank_name": parsed["bank_name"], "summary": parsed["summary"],
+                "parser": parsed["parser"], "coverage": parsed.get("coverage"),
+                "warnings": parsed.get("warnings") or []}
 
     async def statements(self, user: dict) -> list[dict]:
         return await self._t(self.repo.list_statements, user["id"])

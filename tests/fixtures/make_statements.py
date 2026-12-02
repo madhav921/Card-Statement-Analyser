@@ -33,10 +33,18 @@ HEADERS = {
     "axis": ["Axis Bank Credit Card Statement", "Card No: XXXX XXXX XXXX 5678",
              "Statement Period: 01/10/2026 - 31/10/2026"],
     "icici": ["ICICI Bank Credit Card Statement", "Card No: XXXX XXXX XXXX 9012"],
+    "sbi": ["SBI Card Credit Card Statement", "Card Number: XXXX XXXX XXXX 3456",
+            "Statement Date: 02 Nov 2026"],
 }
 
+# Debits in TXNS, as a statement's own summary box would print them.
+DECLARED_SPEND = 23542.25
 
-def make_pdf(path: Path, bank: str, password: str | None = None) -> Path:
+
+def make_pdf(path: Path, bank: str, password: str | None = None, *,
+             declared_spend: float | None = None, only_first: int | None = None) -> Path:
+    """``declared_spend`` prints a summary total; ``only_first`` writes just the
+    first N transactions, so a parse that misses rows can be simulated."""
     path.parent.mkdir(parents=True, exist_ok=True)
     plain = path.with_suffix(".plain.pdf") if password else path
     c = canvas.Canvas(str(plain), pagesize=A4)
@@ -47,8 +55,16 @@ def make_pdf(path: Path, bank: str, password: str | None = None) -> Path:
     y -= 10
     c.drawString(40, y, "Date        Transaction Details                    Amount (Rs)")
     y -= 18
-    for d, desc, amt, cr in TXNS:
-        if bank == "icici":
+    if declared_spend is not None:
+        c.drawString(40, y, f"Total Spends  Rs. {declared_spend:,.2f}")
+        y -= 16
+    for d, desc, amt, cr in (TXNS[:only_first] if only_first else TXNS):
+        if bank == "sbi":
+            dd, mm, yyyy = d.split("/")
+            month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep",
+                     "Oct", "Nov", "Dec"][int(mm) - 1]
+            line = f"{dd} {month} {yyyy[2:]}  {desc}  {amt} {cr or 'D'}"
+        elif bank == "icici":
             line = f"{d}  {d}  {desc}  {amt} {cr}".rstrip()
         else:
             line = f"{d}  {desc}  {amt} {cr}".rstrip()

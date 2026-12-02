@@ -132,20 +132,26 @@ loaders.overview = async () => {
   $("#ov-range").textContent = bm.length ? `${bm[0].month} to ${bm[bm.length - 1].month}` : "";
   bars($("#cats"), (s.by_category || []).slice(0, 8).map((c) => [c.category, c.total]), s.by_category?.[0]?.total);
   bars($("#merchants"), (s.top_merchants || []).slice(0, 8).map((m) => [m.merchant, m.total]), s.top_merchants?.[0]?.total);
+  const thin = thinDataNote(s);
   api("/api/recommendations", { method: "POST", body: { months: months(), top_n: 3 } })
-    .then((r) => recList($("#ov-recs"), r.recommendations, 3))
+    .then((r) => { recList($("#ov-recs"), r.recommendations, 3); if (thin) $("#ov-recs").prepend(thin); })
     .catch((e) => $("#ov-recs").replaceChildren(el("p", { class: "muted small" }, e.message)));
 };
 
 // ── import: Gmail ────────────────────────────────────────────────────────────
-const STATUS_BADGE = { imported: ["good", "Imported"], duplicate: ["", "Already had"], locked: ["warn", "Locked"],
-  failed: ["bad", "Failed"], quota: ["bad", "Limit reached"] };
+const STATUS_BADGE = { imported: ["good", "Imported"], duplicate: ["", "Already had"],
+  locked: ["warn", "Locked"], failed: ["bad", "Failed"], skipped: ["", "Skipped"],
+  quota: ["bad", "Limit reached"] };
 function logItem(r) {
   const [cls, text] = STATUS_BADGE[r.status] || ["", r.status];
-  const detail = r.status === "imported" ? `${r.transactions} transactions` : (r.message || r.bank || "");
-  return el("li", {}, el("span", { class: "badge " + cls }, text),
-    el("span", { class: "subj", title: r.subject || "" }, r.subject || r.message || "Statement",
-      el("span", { class: "small faint" }, r.subject && detail ? "  " + detail : "")),
+  const detail = r.status === "imported" || r.status === "duplicate"
+    ? [r.bank, r.transactions != null ? `${r.transactions} transactions` : null,
+       r.spend != null ? inr(r.spend) : null].filter(Boolean).join(" · ")
+    : "";
+  return el("li", { class: r.status === "skipped" ? "sk" : "" },
+    el("span", { class: "badge " + cls }, text),
+    el("div", { class: "subj" }, el("div", { class: "desc", title: r.subject || "" }, r.subject || "Statement"),
+      el("div", { class: "reason" }, [detail, r.reason].filter(Boolean).join(" — "))),
     el("span", { class: "small faint" }, r.date || ""));
 }
 function when(ts) { return ts ? new Date(ts * 1000).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "never"; }
@@ -155,7 +161,8 @@ loaders.import = async () => {
   if (!g.available) $("#gm-status").textContent = "Gmail import is not available on this server.";
   else if (g.connected) $("#gm-status").textContent = `Connected to ${g.email}. Last import: ${when(g.last_sync)}.`;
   else $("#gm-status").textContent = "Connect once with read-only access. StmtForge only looks at statement emails from your banks.";
-  show("#gm-connect", g.available && !g.connected); show("#gm-sync", g.connected); show("#gm-full", g.connected); show("#gm-off", g.connected);
+  ["#gm-sync", "#gm-range", "#gm-off"].forEach((id) => show(id, g.connected));
+  show("#gm-connect", g.available && !g.connected);
   $("#pp-badge").textContent = pp.configured ? "Saved" : "Not set";
   $("#pp-badge").className = "badge " + (pp.configured ? "good" : "warn");
   $("#pp-name").placeholder = pp.name || "Madhav P"; $("#pp-dob").placeholder = pp.dob || "DDMMYYYY";
@@ -163,35 +170,42 @@ loaders.import = async () => {
   $("#pp-custom").placeholder = pp.custom_count ? `${pp.custom_count} saved` : "Comma-separated";
 };
 let syncing = false;
-async function runSync(full) {
+const TALLY = [["imported", "imported", "good"], ["duplicate", "already had", ""],
+  ["locked", "need a password", "warn"], ["failed", "failed", "bad"], ["skipped", "not statements", ""]];
+async function runSync() {
   if (syncing) return; syncing = true;
-  $$("#gm-acts button").forEach((b) => b.disabled = true);
+  const range = $("#gm-range").value;
+  $$("#gm-acts button, #gm-range").forEach((b) => b.disabled = true);
   $("#gm-run").classList.remove("hidden"); $("#gm-log").replaceChildren();
-  const total = { imported: 0, duplicate: 0, locked: 0, failed: 0, skipped: 0 };
-  let processed = 0, all = null;
+  $("#gm-tally").replaceChildren(); $("#gm-bar").style.width = "0%";
+  const total = {}; let scanned = 0, found = null;
+  const tally = () => $("#gm-tally").replaceChildren(
+    el("span", { class: "badge" }, `${scanned} of ${found ?? "?"} scanned`),
+    ...TALLY.filter(([k]) => total[k]).map(([k, label, cls]) => el("span", { class: "badge " + cls }, `${total[k]} ${label}`)));
   try {
-    for (let i = 0; i < 40; i++) {
-      $("#gm-line").textContent = i ? `Working… ${processed} emails checked` : "Searching your inbox for statements…";
-      const r = await api("/api/gmail/sync", { method: "POST", body: { full: full && i === 0 } });
-      const n = Object.values(r.counts).reduce((a, b) => a + b, 0);
-      processed += n; all = all ?? processed + r.remaining;
+    for (let i = 0; i < 60; i++) {
+      $("#gm-line").textContent = i ? "Reading statements…" : "Searching your inbox…";
+      const r = await api("/api/gmail/sync", { method: "POST", body: { months: range ? Number(range) : null } });
+      if (found === null) found = r.found;
+      scanned += Object.values(r.counts).reduce((a, b) => a + b, 0);
       for (const k in r.counts) total[k] = (total[k] || 0) + r.counts[k];
       r.results.forEach((x) => $("#gm-log").prepend(logItem(x)));
-      $("#gm-bar").style.width = (all ? (processed / all) * 100 : 100) + "%";
+      $("#gm-bar").style.width = (found ? Math.min(100, (scanned / found) * 100) : 100) + "%";
+      tally();
       if (r.done) break;
     }
     $("#gm-bar").style.width = "100%";
-    const parts = [`${total.imported} imported`];
-    if (total.duplicate) parts.push(`${total.duplicate} already in your account`);
-    if (total.locked) parts.push(`${total.locked} need a password hint`);
-    if (total.failed) parts.push(`${total.failed} could not be read`);
-    $("#gm-line").textContent = processed ? `Done. ${parts.join(", ")}.` : "You're up to date. No new statement emails.";
+    $("#gm-line").textContent = !found
+      ? "No statement emails matched. Try a longer period, or upload a PDF below."
+      : !scanned ? "You're up to date. Nothing new since the last import."
+      : `Done. ${scanned} new of ${found} statement emails found` +
+        (found > scanned ? `; the other ${found - scanned} were handled in an earlier import.` : ".") +
+        (total.locked ? " Add your password hints below, then run it again to unlock the locked ones." : "");
     if (total.imported) toast(`Imported ${total.imported} statement${total.imported > 1 ? "s" : ""}`);
   } catch (e) { $("#gm-line").textContent = e.message; fail(e); }
-  finally { syncing = false; $$("#gm-acts button").forEach((b) => b.disabled = false); loaders.import().catch(() => {}); }
+  finally { syncing = false; $$("#gm-acts button, #gm-range").forEach((b) => b.disabled = false); loaders.import().catch(() => {}); }
 }
-$("#gm-sync").addEventListener("click", () => runSync(false));
-$("#gm-full").addEventListener("click", () => runSync(true));
+$("#gm-sync").addEventListener("click", () => runSync());
 $("#gm-off").addEventListener("click", async () => {
   if (!confirm("Disconnect Gmail? StmtForge's access is revoked at Google. Imported statements stay.")) return;
   await api("/api/gmail", { method: "DELETE" }).catch(fail); toast("Gmail disconnected"); loaders.import();
@@ -219,7 +233,8 @@ async function upload(files) {
     const li = el("li", {}, el("span", { class: "badge" }, "Reading"), el("span", { class: "subj" }, file.name), el("span"));
     $("#up-log").prepend(li);
     const set = (cls, text, note) => { li.children[0].className = "badge " + cls; li.children[0].textContent = text; li.children[2].textContent = note || ""; li.children[2].className = "small faint"; };
-    if (file.size > 3 * 1024 * 1024) { set("bad", "Too large", "Max 3 MB"); continue; }
+    const cap = (CONFIG.max_upload_mb || 10) * 1024 * 1024;
+    if (file.size > cap) { set("bad", "Too large", `Max ${CONFIG.max_upload_mb || 10} MB here; Gmail import has no such limit`); continue; }
     try {
       const b64 = await readB64(file); set("", "Parsing");
       const res = await api("/api/statements", { method: "POST", body: { pdf_base64: b64, passwords: $("#pw").value, bank: $("#bank").value || null } });
@@ -240,6 +255,13 @@ $("#drop").addEventListener("drop", (e) => upload([...e.dataTransfer.files].filt
 
 // ── cards ────────────────────────────────────────────────────────────────────
 const held = new Set();
+function thinDataNote(s) {
+  if (!s) return null;
+  const n = s.debit_count || 0, spend = s.total_spend || 0;
+  if (n >= 25 && spend >= 10000) return null;
+  return el("p", { class: "badge warn" },
+    `Only ${n} transaction${n === 1 ? "" : "s"} (${inr(spend)}) imported, so this ranking is not meaningful yet. Import more statements first.`);
+}
 async function rank() {
   const fee = $("#rc-fee").value.trim();
   const maxFee = fee ? Number(fee) : null;
@@ -249,6 +271,10 @@ async function rank() {
       api("/api/recommendations", { method: "POST", body: { months: months(), top_n: 6, max_annual_fee: maxFee, goal: $("#rc-goal").value || null } }),
       api("/api/portfolio", { method: "POST", body: { months: months(), n_cards: Number($("#rc-n").value), max_annual_fee_per_card: maxFee } })]);
     recList($("#rc-out"), rec.recommendations, 6);
+    api("/api/summary?months=" + months()).then((sm) => {
+      const note = thinDataNote(sm);
+      $("#rc-thin").replaceChildren(...(note ? [note] : []));
+    }).catch(() => {});
     $("#rc-note").textContent = rec.disclaimer || "";
     $("#pf-out").replaceChildren(
       el("div", { class: "pf-total" }, el("div", { class: "small muted" }, "Combined net value a year"), el("div", { class: "v amt" }, inr(pf.combined_net_annual_value)),
@@ -379,6 +405,7 @@ $("#delete-acct").addEventListener("click", async () => {
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   CONFIG = await api("/api/config").catch(() => ({ banks: [] }));
   CONFIG.banks?.forEach((b) => $("#bank").append(el("option", { value: b.bank }, b.name)));
+  if ($("#up-limit")) $("#up-limit").textContent = `Up to ${CONFIG.max_upload_mb || 10} MB each`;
   try { ME = await api("/api/me"); } catch { return; }
   CSRF = ME.csrf;
   $("#who").textContent = ME.user.email;

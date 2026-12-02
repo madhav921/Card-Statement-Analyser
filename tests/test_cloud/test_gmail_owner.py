@@ -12,7 +12,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fixtures"))
-from make_statements import make_pdf  # noqa: E402
+from make_statements import DECLARED_SPEND, make_pdf  # noqa: E402
 
 from stmtforge.cloud import gmail_sync as gm  # noqa: E402
 from stmtforge.cloud.accounts import Accounts  # noqa: E402
@@ -100,15 +100,17 @@ def test_secrets_encrypted_at_rest(env):
 
 # ── sync against a fake Gmail API ────────────────────────────────────────────
 
-def _fake_gmail(tmp_path, password=None):
-    hdfc = make_pdf(tmp_path / "hdfc.pdf", "hdfc", password=password).read_bytes()
+def _fake_gmail(tmp_path, password=None, *, declared=None, only_first=None, size=None):
+    hdfc = make_pdf(tmp_path / "hdfc.pdf", "hdfc", password=password,
+                    declared_spend=declared, only_first=only_first).read_bytes()
     b64 = base64.urlsafe_b64encode(hdfc).decode()
 
     def msg(mid, sender, subject):
         return {"id": mid, "snippet": "", "payload": {"headers": [
             {"name": "From", "value": f"Bank <{sender}>"}, {"name": "Subject", "value": subject},
             {"name": "Date", "value": "Mon, 02 Nov 2026 10:00:00 +0530"}],
-            "parts": [{"filename": "statement.pdf", "body": {"attachmentId": "att", "size": len(hdfc)}}]}}
+            "parts": [{"filename": "statement.pdf",
+                       "body": {"attachmentId": "att", "size": size or len(hdfc)}}]}}
 
     msgs = {"m1": msg("m1", "alerts@hdfcbank.net", "Your HDFC Bank Credit Card Statement"),
             "m2": msg("m2", "promo@shop.example", "Credit card statement offer"),
@@ -122,7 +124,12 @@ def _fake_gmail(tmp_path, password=None):
         assert request.headers["authorization"] == "Bearer at"
         if url.split("?")[0].endswith("/messages"):
             calls["list"] += 1
-            assert "from:(" in request.url.params["q"] and "has:attachment" in request.url.params["q"]
+            q = request.url.params["q"]
+            # Same shape as the local fetcher's query: senders are filtered after
+            # the search, never narrowed inside it.
+            assert "from:" not in q
+            assert all(x in q for x in ("has:attachment", "filename:pdf", "after:",
+                                        '"credit card statement"'))
             return httpx.Response(200, json={"messages": [{"id": k} for k in msgs]})
         if "/attachments/" in url:
             return httpx.Response(200, json={"data": b64})
@@ -148,6 +155,12 @@ def test_gmail_sync_imports_only_statements_once(env, tmp_path, monkeypatch):
     first = anyio.run(sync.sync, user)
     assert first["counts"]["imported"] == 1, first
     assert first["counts"]["skipped"] == 2 and first["done"]
+    # Every message scanned is accounted for, with a reason when it was skipped.
+    assert first["found"] == 3
+    assert len(first["results"]) == 3
+    reasons = {r["status"]: r.get("reason", "") for r in first["results"]}
+    assert "not on the bank list" in reasons["skipped"] or "Not a credit card" in reasons["skipped"]
+    assert all(r.get("subject") for r in first["results"])
     assert len(repo.list_statements(user["id"])) == 1
     assert repo.gmail_link(user["id"])["last_sync"]
 
@@ -179,3 +192,54 @@ def test_revoked_grant_unlinks(env, monkeypatch):
     with pytest.raises(gm.GmailError):
         anyio.run(gm.GmailSync(repo, accounts, s).sync, user)
     assert repo.gmail_link(user["id"]) is None
+
+
+def test_skipped_messages_say_why(env, tmp_path, monkeypatch):
+    s, repo, accounts = env
+    transport, _ = _fake_gmail(tmp_path)
+    _patch_client(monkeypatch, transport)
+    user = repo.upsert_google_user("g-7", "e@example.com", "E")
+    repo.set_gmail_link(user["id"], "e@gmail.com", "rt")
+    out = anyio.run(gm.GmailSync(repo, accounts, s).sync, user)
+    by_subject = {r["subject"]: r for r in out["results"]}
+    promo = by_subject["Credit card statement offer"]
+    assert promo["status"] == "skipped" and "not on the bank list" in promo["reason"]
+    savings = by_subject["Your savings account statement"]
+    assert savings["status"] == "skipped" and "savings" in savings["reason"].lower()
+
+
+def test_gmail_attachment_larger_than_the_upload_cap_still_imports(env, tmp_path, monkeypatch):
+    """Vercel caps request bodies, not statements fetched server-side."""
+    s, repo, accounts = env
+    monkeypatch.setattr(gm.service, "MAX_UPLOAD_PDF_BYTES", 1024)
+    transport, _ = _fake_gmail(tmp_path)
+    _patch_client(monkeypatch, transport)
+    user = repo.upsert_google_user("g-8", "f@example.com", "F")
+    repo.set_gmail_link(user["id"], "f@gmail.com", "rt")
+    out = anyio.run(gm.GmailSync(repo, accounts, s).sync, user)
+    assert out["counts"].get("imported") == 1, out["results"]
+
+
+def test_incomplete_parse_is_flagged_not_silent(env, tmp_path, monkeypatch):
+    """A statement that declares more spend than we could read must say so."""
+    s, repo, accounts = env
+    transport, _ = _fake_gmail(tmp_path, declared=DECLARED_SPEND, only_first=2)
+    _patch_client(monkeypatch, transport)
+    user = repo.upsert_google_user("g-9", "g@example.com", "G")
+    repo.set_gmail_link(user["id"], "g@gmail.com", "rt")
+    out = anyio.run(gm.GmailSync(repo, accounts, s).sync, user)
+    imported = [r for r in out["results"] if r["status"] == "imported"]
+    assert imported and "probably missing" in imported[0]["reason"]
+    assert imported[0]["transactions"] == 2
+
+
+def test_full_parse_has_no_warning(env, tmp_path, monkeypatch):
+    s, repo, accounts = env
+    transport, _ = _fake_gmail(tmp_path, declared=DECLARED_SPEND)
+    _patch_client(monkeypatch, transport)
+    user = repo.upsert_google_user("g-10", "h@example.com", "H")
+    repo.set_gmail_link(user["id"], "h@gmail.com", "rt")
+    out = anyio.run(gm.GmailSync(repo, accounts, s).sync, user)
+    imported = [r for r in out["results"] if r["status"] == "imported"]
+    assert imported and not imported[0].get("reason")
+    assert imported[0]["transactions"] == 8

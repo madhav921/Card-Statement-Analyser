@@ -47,6 +47,7 @@ or other tenants.
 | 17 | Medium | Gmail import adds a long-lived Google refresh token and PDF password hints. | Read-only scope; both AES-GCM encrypted with per-user AAD; grant checked for the scope; revoked at Google on disconnect; auto-unlinked on `invalid_grant`; message ids kept only as HMACs; no email content stored. | `test_gmail_owner.py` |
 | 18 | Medium | Gmail link CSRF: an attacker could try to attach their mailbox to a victim's session. | Signed state bound to the signed-in user id and the state cookie; link only if the callback's session user matches. | |
 | 19 | Low | Owner plan by email could be claimed via dev login. | Owner requires a Google `sub`; `dev:` identities only count where dev login is allowed (never prod). | `test_owner_requires_real_google_identity` |
+| 21 | Low | An undecryptable stored secret (data key rotated) returned 500 on every Import request. | Treated as not connected, so the user is asked to reconnect. | `gmail_link` / `pdf_profile` |
 | 20 | Low | Client router called `loaders[hash]`, reaching `Object.prototype` members (`#constructor`). (Semgrep) | `Object.hasOwn` check. | |
 
 ## Controls verified (no change needed)
