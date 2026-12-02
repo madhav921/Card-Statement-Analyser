@@ -1,6 +1,67 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0f766e"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/static/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/static/icon-192.png"><link rel="stylesheet" href="/static/app.css"><title>Privacy · StmtForge</title></head><body><header class="top"><div class="wrap"><a class="brand" href="/"><img src="/static/icon.svg" alt="">StmtForge</a><nav class="links"><a class="hide-sm" href="/#pricing">Pricing</a><a class="hide-sm" href="/connect">Claude connector</a><a class="hide-sm" href="https://github.com/madhav921/Card-Statement-Analyser">GitHub</a><a class="btn primary sm" href="/app">Open app</a></nav></div></header>
-<main class="wrap"><section class="hero"><h1>Privacy</h1><p class="lead">The short version: we keep the least we can, encrypt what we keep, and you can take it or delete it any time.</p></section>
-<section class="card"><h3>What we store</h3><ul class="ticks"><li>Your Google account email and name, to sign you in.</li><li>Parsed transactions (date, amount, category, bank). Descriptions are encrypted with AES-256-GCM and bound to your account.</li><li>A keyed fingerprint of each uploaded file, to avoid storing duplicates.</li><li>Monthly usage counts for your plan, and the cards you tell us you hold.</li></ul>
-<h3>What we never store</h3><ul class="ticks"><li>Statement PDFs: parsed in memory, deleted before the response is sent.</li><li>PDF passwords.</li><li>Card numbers: only the issuer's masked last 4 digits may appear in descriptions.</li></ul>
-<h3>Your controls</h3><ul class="ticks"><li><b>Export</b> all transactions as CSV (App → Account).</li><li><b>Delete</b> a single statement, or your whole account, instantly and permanently.</li><li><b>Disconnect</b> Claude or any API token (App → Connect).</li></ul>
-<h3>Processors</h3><p class="muted">Google (sign-in) and Razorpay (payments, Pro only). No analytics or ad trackers. This aligns with India's DPDP Act 2023 principles of purpose limitation, data minimisation and the right to erasure.</p></section></main><footer><div class="wrap">StmtForge · open source (MIT) · <a href="/privacy">Privacy</a> · <a href="https://github.com/madhav921/Card-Statement-Analyser">GitHub</a> · Not financial advice; card terms change, verify with the issuer.</div></footer></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>Privacy – StmtForge</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="preload" href="/static/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="site-head" id="head">
+  <div class="wrap in">
+    <a class="brand" href="/" aria-label="StmtForge home"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="/static/icon.svg#mark"/></svg>StmtForge</a>
+    <nav class="site-nav">
+      <a href="/#how">How it works</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/connect">Claude connector</a>
+      <a href="https://github.com/madhav921/Card-Statement-Analyser">GitHub</a>
+      <a class="btn primary sm" href="/app">Open app</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="doc-hero">
+    <h1>Privacy</h1>
+    <p class="lead">We keep the least we can, encrypt what we keep, and you can take it or delete it at any time.</p>
+  </section>
+  <section class="prose">
+    <h2>What we store</h2>
+    <ul>
+      <li><b>Your Google email and name</b>, to sign you in.</li>
+      <li><b>Parsed transactions</b>: date, amount, category and bank. Descriptions are encrypted with AES-256-GCM and bound to your account.</li>
+      <li><b>Gmail access, if you connect it</b>: a read-only refresh token, encrypted the same way. Message IDs we have processed are kept only as keyed hashes.</li>
+      <li><b>PDF password hints, if you save them</b>: encrypted, used only to open your own statements.</li>
+      <li><b>A keyed fingerprint</b> of each statement file, so duplicates are not stored twice.</li>
+      <li><b>Monthly usage counts</b> for your plan, and the cards you tell us you hold.</li>
+    </ul>
+    <h2>What we never store</h2>
+    <ul>
+      <li><b>Statement PDFs.</b> They are parsed in memory and dropped before the response is sent.</li>
+      <li><b>Email content.</b> StmtForge only searches for statement emails from known bank senders and reads their PDF attachments.</li>
+      <li><b>Full card numbers.</b> Only the issuer's masked last four digits can appear in descriptions.</li>
+    </ul>
+    <h2>Your controls</h2>
+    <ul>
+      <li><b>Export</b> every transaction as CSV from Account.</li>
+      <li><b>Disconnect Gmail</b> from Import. The access is revoked at Google immediately.</li>
+      <li><b>Delete</b> a single statement, or your whole account, instantly and permanently.</li>
+      <li><b>Revoke</b> Claude or any API token from Connect.</li>
+    </ul>
+    <h2>Who processes data</h2>
+    <p class="muted">Google for sign-in and Gmail, Vercel for hosting, Supabase for the database (Mumbai region), and Razorpay for payments on Pro. No analytics or ad trackers. This follows the DPDP Act 2023 principles of purpose limitation, data minimisation and the right to erasure.</p>
+  </section>
+</main>
+<footer class="site-foot">
+  <div class="wrap in">
+    <span>StmtForge is open source (MIT). Not financial advice: card terms change, so confirm with your issuer.</span>
+    <nav><a href="/privacy">Privacy</a><a href="/connect">Claude connector</a><a href="https://github.com/madhav921/Card-Statement-Analyser">GitHub</a></nav>
+  </div>
+</footer>
+<script src="/static/site.js" defer></script>
+</body>
+</html>

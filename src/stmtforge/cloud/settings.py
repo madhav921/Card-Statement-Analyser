@@ -37,6 +37,7 @@ class Settings:
     metrics_token: str | None
     android_package: str | None
     android_cert_sha256: list[str] = field(default_factory=list)
+    owner_emails: frozenset = frozenset()
     parse_concurrency: int = 4
     access_token_ttl: int = 3600
     refresh_token_ttl: int = 30 * 86400
@@ -104,10 +105,14 @@ def get_settings() -> Settings:
         metrics_token=os.getenv("METRICS_TOKEN") or None,
         android_package=os.getenv("ANDROID_PACKAGE") or None,
         android_cert_sha256=[s.strip() for s in os.getenv("ANDROID_CERT_SHA256", "").split(",") if s.strip()],
+        owner_emails=frozenset(e.strip().lower() for e in os.getenv("OWNER_EMAILS", "").split(",")
+                               if e.strip()),
         parse_concurrency=_int("PARSE_CONCURRENCY", 4),
         plans={
             "free": PlanLimits("free", _int("FREE_PARSES", 5), _int("FREE_ANALYSES", 30), 0),
             "pro": PlanLimits("pro", _int("PRO_PARSES", 100), _int("PRO_ANALYSES", 1000),
                               _int("PRO_PRICE_INR", 199)),
+            # The service owner (OWNER_EMAILS): every feature, no quotas.
+            "owner": PlanLimits("owner", 10**9, 10**9, 0),
         },
     )

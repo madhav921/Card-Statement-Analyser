@@ -1,5 +1,5 @@
 // App-shell cache only. API responses (financial data) are never cached.
-const V="sf-v1",SHELL=["/app","/static/app.css","/static/app.js","/static/icon.svg","/static/icon-192.png","/manifest.webmanifest"];
+const V="sf-v2",SHELL=["/app","/static/app.css","/static/app.js","/static/icon.svg","/static/bricolage.woff2","/static/icon-192.png","/manifest.webmanifest"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))));self.clients.claim()});
 self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==location.origin)return;

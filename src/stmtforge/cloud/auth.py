@@ -44,6 +44,7 @@ SCOPE = "stmtforge"
 SESSION_COOKIE = "sf_session"
 GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
+GMAIL_READONLY = "https://www.googleapis.com/auth/gmail.readonly"
 
 
 def _run(fn, *a, **kw):
@@ -199,6 +200,43 @@ class WebAuth:
                         secure=self.s.secure_cookies, samesite="lax", path="/auth")
         return resp
 
+    async def gmail_start(self, request: Request) -> Response:
+        """Ask Google for read-only Gmail access (offline) for the signed-in user."""
+        if not self.s.google_enabled:
+            return JSONResponse({"error": "Google is not configured"}, status_code=503)
+        user = await self.user_from_request(request)
+        if user is None:
+            return RedirectResponse("/auth/google/start?" + urlencode({"next": "/auth/gmail/start"}),
+                                    status_code=303)
+        nonce = secrets.token_urlsafe(16)
+        state = self.signer.sign({"n": nonce, "next": "/app#import", "purpose": "gmail",
+                                  "uid": user["id"]}, 600)
+        params = {
+            "client_id": self.s.google_client_id, "response_type": "code",
+            "redirect_uri": f"{self.s.base_url}/auth/google/callback",
+            "scope": f"openid email {GMAIL_READONLY}", "state": state, "nonce": nonce,
+            "access_type": "offline", "prompt": "consent", "include_granted_scopes": "false",
+            "login_hint": user["email"],
+        }
+        resp = RedirectResponse(f"{GOOGLE_AUTH}?{urlencode(params)}", status_code=303)
+        resp.set_cookie("sf_oauth_state", state, max_age=600, httponly=True,
+                        secure=self.s.secure_cookies, samesite="lax", path="/auth")
+        return resp
+
+    async def _gmail_linked(self, request: Request, data: dict, token: dict, claims: dict) -> Response:
+        user = await self.user_from_request(request)
+        if user is None or user["id"] != data.get("uid"):
+            return _page("Gmail not connected", "Sign in to StmtForge first, then connect Gmail.", 400)
+        if GMAIL_READONLY not in str(token.get("scope", "")).split():
+            return _page("Gmail not connected",
+                         "Read access to Gmail was not granted. Tick the Gmail permission and try again.", 400)
+        if not token.get("refresh_token"):
+            return _page("Gmail not connected", "Google did not return offline access. Please try again.", 400)
+        await _run(self.repo.set_gmail_link, user["id"], claims["email"], token["refresh_token"])
+        resp = RedirectResponse("/app#import", status_code=303)
+        resp.delete_cookie("sf_oauth_state", path="/auth")
+        return resp
+
     async def google_callback(self, request: Request) -> Response:
         state = request.query_params.get("state", "")
         data = self.signer.unsign(state)
@@ -223,6 +261,8 @@ class WebAuth:
                 or claims.get("nonce") != data["n"] or not claims.get("email_verified")
                 or claims.get("exp", 0) < time.time()):
             return _page("Sign-in failed", "Could not verify your Google account.", 400)
+        if data.get("purpose") == "gmail":
+            return await self._gmail_linked(request, data, r.json(), claims)
         user = await _run(self.repo.upsert_google_user, claims["sub"], claims["email"],
                           claims.get("name"))
         resp = await self._login(user, data["next"])

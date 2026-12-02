@@ -133,6 +133,28 @@ usage = Table(
     Column("count", Integer, nullable=False, default=0),
 )
 
+# Per-user secrets, all encrypted with the user id as AAD: the Gmail refresh
+# token (read-only scope) and the hints used to open password-protected PDFs.
+user_secrets = Table(
+    "user_secrets", metadata,
+    Column("user_id", String(32), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("gmail_email", String(320)),
+    Column("gmail_refresh_enc", Text),
+    Column("gmail_connected_at", BigInteger),
+    Column("gmail_last_sync", BigInteger),
+    Column("pdf_profile_enc", Text),
+)
+
+# Gmail messages already handled, keyed by HMAC(user, message id) so the
+# table reveals nothing about the mailbox.
+gmail_seen = Table(
+    "gmail_seen", metadata,
+    Column("user_id", String(32), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("msg_key", String(64), primary_key=True),
+    Column("status", String(16), nullable=False),
+    Column("at", BigInteger, nullable=False),
+)
+
 webhook_events = Table(
     "webhook_events", metadata,
     Column("event_id", String(100), primary_key=True),

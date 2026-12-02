@@ -46,7 +46,7 @@ DESTRUCTIVE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempote
 Months = Annotated[int, Field(ge=1, le=36, description="How many recent months of history to use.")]
 
 
-def build_connector(repo: Repo, accounts: Accounts, settings: Settings) -> MCPServer:
+def build_connector(repo: Repo, accounts: Accounts, settings: Settings, gmail=None) -> MCPServer:
     server = MCPServer(
         name="stmtforge",
         title="StmtForge – your credit card spend & card optimiser",
@@ -93,6 +93,14 @@ def build_connector(repo: Repo, accounts: Accounts, settings: Settings) -> MCPSe
         """Parse a statement PDF and save its transactions to the user's account. The PDF and passwords are not stored. Re-uploading the same file is free."""
         data = _decode_pdf(pdf_base64)
         return await call(accounts.upload_statement(await user(), data, passwords, bank, "mcp"))
+
+    if gmail is not None:
+        @server.tool(annotations=WRITE)
+        async def sync_gmail_statements(
+            full: Annotated[bool, Field(description="Re-scan the last 2 years instead of only new mail.")] = False,
+        ) -> dict:
+            """Import new credit card statements from the user's connected Gmail (read-only) into their account. Runs in batches: call again while `remaining` > 0. If Gmail is not connected, ask the user to connect it on the StmtForge website (Import tab)."""
+            return await call(gmail.sync(await user(), full=full))
 
     @server.tool(annotations=RO)
     async def list_statements() -> list[dict]:

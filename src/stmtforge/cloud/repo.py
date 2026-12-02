@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import hmac
 import secrets
 import time
@@ -37,8 +38,11 @@ def _to_date(s) -> date | None:
 
 
 class Repo:
-    def __init__(self, engine: Engine, data_key: bytes, secret_key: bytes):
+    def __init__(self, engine: Engine, data_key: bytes, secret_key: bytes,
+                 owner_emails: frozenset = frozenset(), allow_dev_owner: bool = False):
         self.engine = engine
+        self.owner_emails = owner_emails
+        self.allow_dev_owner = allow_dev_owner
         self.cipher = FieldCipher(data_key)
         self._fp_key = secret_key
 
@@ -69,7 +73,16 @@ class Repo:
         user = dict(row)
         if user["plan"] != "free" and user["plan_expires_at"] and user["plan_expires_at"] < now():
             user["plan"] = "free"  # grace handled by webhook; expired = free
+        if self.is_owner(user):
+            user["plan"] = "owner"
         return user
+
+    def is_owner(self, user: dict) -> bool:
+        """The service owner gets every feature without quotas. Only a Google-verified
+        sign-in counts (dev logins only where dev login itself is allowed)."""
+        sub = user.get("google_sub") or ""
+        return (user.get("email", "").lower() in self.owner_emails and bool(sub)
+                and (not sub.startswith("dev:") or self.allow_dev_owner))
 
     def set_plan(self, user_id: str, plan: str, expires_at: int | None = None,
                  subscription_id: str | None = None) -> bool:
@@ -353,3 +366,75 @@ class Repo:
             row = c.execute(select(T.users.c.id).where(
                 T.users.c.razorpay_subscription_id == sub_id)).first()
         return row[0] if row else None
+
+    # ── per-user secrets (Gmail link, PDF password hints) ───────────────────
+
+    def _secrets_row(self, c, user_id: str):
+        return c.execute(select(T.user_secrets).where(
+            T.user_secrets.c.user_id == user_id)).mappings().first()
+
+    def _upsert_secrets(self, user_id: str, **values) -> None:
+        with self.engine.begin() as c:
+            if self._secrets_row(c, user_id) is None:
+                try:
+                    with c.begin_nested():
+                        c.execute(insert(T.user_secrets).values(user_id=user_id, **values))
+                    return
+                except IntegrityError:
+                    pass
+            c.execute(update(T.user_secrets).where(
+                T.user_secrets.c.user_id == user_id).values(**values))
+
+    def gmail_link(self, user_id: str) -> dict | None:
+        """{'email', 'refresh_token', 'connected_at', 'last_sync'} or None."""
+        with self.engine.connect() as c:
+            row = self._secrets_row(c, user_id)
+        if not row or not row["gmail_refresh_enc"]:
+            return None
+        return {"email": row["gmail_email"], "connected_at": row["gmail_connected_at"],
+                "last_sync": row["gmail_last_sync"],
+                "refresh_token": self.cipher.decrypt(row["gmail_refresh_enc"], "gmail:" + user_id)}
+
+    def set_gmail_link(self, user_id: str, email: str, refresh_token: str) -> None:
+        self._upsert_secrets(user_id, gmail_email=email, gmail_connected_at=now(),
+                             gmail_refresh_enc=self.cipher.encrypt(refresh_token, "gmail:" + user_id))
+
+    def clear_gmail_link(self, user_id: str) -> None:
+        self._upsert_secrets(user_id, gmail_email=None, gmail_refresh_enc=None,
+                             gmail_connected_at=None, gmail_last_sync=None)
+        with self.engine.begin() as c:
+            c.execute(delete(T.gmail_seen).where(T.gmail_seen.c.user_id == user_id))
+
+    def set_gmail_synced(self, user_id: str, ts: int | None = None) -> None:
+        self._upsert_secrets(user_id, gmail_last_sync=ts or now())
+
+    def pdf_profile(self, user_id: str) -> dict:
+        with self.engine.connect() as c:
+            row = self._secrets_row(c, user_id)
+        if not row or not row["pdf_profile_enc"]:
+            return {}
+        return json.loads(self.cipher.decrypt(row["pdf_profile_enc"], "pdf:" + user_id))
+
+    def set_pdf_profile(self, user_id: str, profile: dict) -> None:
+        enc = self.cipher.encrypt(json.dumps(profile), "pdf:" + user_id) if profile else None
+        self._upsert_secrets(user_id, pdf_profile_enc=enc)
+        # Statements that could not be opened before get another try.
+        with self.engine.begin() as c:
+            c.execute(delete(T.gmail_seen).where(and_(T.gmail_seen.c.user_id == user_id,
+                                                      T.gmail_seen.c.status == "locked")))
+
+    def gmail_msg_key(self, user_id: str, message_id: str) -> str:
+        return hmac.new(self._fp_key, f"gmail:{user_id}:{message_id}".encode(),
+                        hashlib.sha256).hexdigest()
+
+    def gmail_seen_keys(self, user_id: str) -> set[str]:
+        with self.engine.connect() as c:
+            return {r[0] for r in c.execute(select(T.gmail_seen.c.msg_key).where(
+                T.gmail_seen.c.user_id == user_id))}
+
+    def mark_gmail_seen(self, user_id: str, msg_key: str, status: str) -> None:
+        with self.engine.begin() as c:
+            c.execute(delete(T.gmail_seen).where(and_(T.gmail_seen.c.user_id == user_id,
+                                                      T.gmail_seen.c.msg_key == msg_key)))
+            c.execute(insert(T.gmail_seen).values(user_id=user_id, msg_key=msg_key,
+                                                  status=status, at=now()))

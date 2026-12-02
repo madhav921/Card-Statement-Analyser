@@ -70,3 +70,4 @@ android/*.keystore
 android/app/
 android/*.apk
 android/*.aab
+dump.rdb
