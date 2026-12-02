@@ -18,6 +18,7 @@ from starlette.routing import Route
 
 from stmtforge.cloud.accounts import Accounts
 from stmtforge.cloud.auth import WebAuth
+from stmtforge.cloud import gmail_sync as gm
 from stmtforge.cloud.repo import Repo, now
 from stmtforge.cloud.settings import Settings
 from stmtforge.mcp import service
@@ -47,7 +48,9 @@ def _csv_safe(value):
     return value
 
 
-def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Settings) -> list[Route]:
+def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Settings,
+                     gmail: "gm.GmailSync | None" = None) -> list[Route]:
+    gmail = gmail or gm.GmailSync(repo, accounts, settings)
 
     def endpoint(write: bool = False, auth: bool = True):
         def deco(fn):
@@ -148,7 +151,8 @@ def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Set
         pw = data.get("passwords") or []
         if isinstance(pw, str):
             pw = [p.strip() for p in pw.replace("\n", ",").split(",") if p.strip()]
-        return await accounts.upload_statement(user, pdf, pw[:20], data.get("bank"), "web")
+        saved = gm.password_candidates(await accounts._t(repo.pdf_profile, user["id"]))
+        return await accounts.upload_statement(user, pdf, [*pw[:20], *saved], data.get("bank"), "web")
 
     @endpoint(write=True)
     async def delete_statement(request, user):
@@ -206,6 +210,37 @@ def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Set
     async def set_my_cards(request, user):
         d = await body(request)
         return await accounts.set_my_cards(user, list(d.get("card_ids") or []))
+
+    # ── Gmail import & PDF password hints ────────────────────────────────────
+
+    @endpoint()
+    async def gmail_status(request, user):
+        return await gmail.status(user)
+
+    @endpoint(write=True)
+    async def gmail_disconnect(request, user):
+        return await gmail.disconnect(user)
+
+    @endpoint(write=True)
+    async def gmail_run(request, user):
+        d = await body(request)
+        return await gmail.sync(user, full=bool(d.get("full")))
+
+    @endpoint()
+    async def pdf_profile(request, user):
+        return gm.public_profile(await accounts._t(repo.pdf_profile, user["id"]))
+
+    @endpoint(write=True)
+    async def set_pdf_profile(request, user):
+        d = await body(request)
+        current = await accounts._t(repo.pdf_profile, user["id"])
+        # Blank fields keep what is stored (the UI only sees masked values).
+        merged = {**current, **{k: v for k, v in d.items() if v not in (None, "", [])}}
+        if d.get("clear"):
+            merged = {}
+        profile = gm.clean_profile(merged)
+        await accounts._t(repo.set_pdf_profile, user["id"], profile)
+        return gm.public_profile(profile)
 
     # ── API tokens & connected apps ──────────────────────────────────────────
 
@@ -294,6 +329,9 @@ def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Set
         R("/api/compare", compare, methods=["POST"]),
         R("/api/best-card", best_card),
         R("/api/my-cards", my_cards), R("/api/my-cards", set_my_cards, methods=["PUT"]),
+        R("/api/gmail", gmail_status), R("/api/gmail", gmail_disconnect, methods=["DELETE"]),
+        R("/api/gmail/sync", gmail_run, methods=["POST"]),
+        R("/api/pdf-profile", pdf_profile), R("/api/pdf-profile", set_pdf_profile, methods=["PUT"]),
         R("/api/tokens", tokens), R("/api/tokens", create_token, methods=["POST"]),
         R("/api/tokens/{tid}", revoke_token, methods=["DELETE"]),
         R("/api/billing/subscribe", subscribe, methods=["POST"]),

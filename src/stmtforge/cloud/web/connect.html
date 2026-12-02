@@ -1,9 +1,75 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0f766e"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/static/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/static/icon-192.png"><link rel="stylesheet" href="/static/app.css"><title>Use StmtForge in Claude</title></head><body><header class="top"><div class="wrap"><a class="brand" href="/"><img src="/static/icon.svg" alt="">StmtForge</a><nav class="links"><a class="hide-sm" href="/#pricing">Pricing</a><a class="hide-sm" href="/connect">Claude connector</a><a class="hide-sm" href="https://github.com/madhav921/Card-Statement-Analyser">GitHub</a><a class="btn primary sm" href="/app">Open app</a></nav></div></header>
-<main class="wrap"><section class="hero"><h1>Use StmtForge in Claude</h1><p class="lead">Add StmtForge as a connector and ask Claude about your own spending: "Which card should I use for flights?", "Where did my money go in October?", "Is the Infinia worth it for me?"</p></section>
-<section class="grid g2">
-<div class="card"><h3>Claude (web, desktop, mobile)</h3><ol><li>Open Claude → <b>Settings → Connectors → Add custom connector</b>.</li><li>Name it <b>StmtForge</b> and paste the URL below.</li><li>Click <b>Connect</b>, sign in with Google, and approve.</li></ol><pre id="mcp-url">https://YOUR-DOMAIN/mcp</pre><button class="btn sm" id="copy-url" type="button">Copy URL</button></div>
-<div class="card"><h3>Claude Code, Cursor and other MCP clients</h3><p class="muted">Any client that supports remote MCP with OAuth works with the same URL. For clients that only take a header, create a personal API token under <a href="/app#connect">App → Connect</a> and send it as <code>Authorization: Bearer …</code>.</p><pre>claude mcp add --transport http stmtforge https://YOUR-DOMAIN/mcp</pre></div>
-<div class="card"><h3>Prefer fully local?</h3><p class="muted">The open-source server runs on your machine over stdio, reads PDFs from disk and needs no account.</p><pre>pip install "stmtforge[mcp]"
-claude mcp add stmtforge -- stmtforge mcp</pre></div>
-<div class="card"><h3>What Claude can do</h3><ul class="ticks"><li>Read your statements, transactions and spend summary</li><li>Rank cards and build a 2–3 card portfolio</li><li>Pick the best of your cards for a purchase</li><li>Upload a statement PDF you share in the chat</li></ul><p class="small muted">Disconnect any time under App → Connect.</p></div>
-</section></main><footer><div class="wrap">StmtForge · open source (MIT) · <a href="/privacy">Privacy</a> · <a href="https://github.com/madhav921/Card-Statement-Analyser">GitHub</a> · Not financial advice; card terms change, verify with the issuer.</div></footer><script src="/static/connect.js" defer></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>Use StmtForge in Claude</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="preload" href="/static/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="site-head" id="head">
+  <div class="wrap in">
+    <a class="brand" href="/" aria-label="StmtForge home"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="/static/icon.svg#mark"/></svg>StmtForge</a>
+    <nav class="site-nav">
+      <a href="/#how">How it works</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/connect">Claude connector</a>
+      <a href="https://github.com/madhav921/Card-Statement-Analyser">GitHub</a>
+      <a class="btn primary sm" href="/app">Open app</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="doc-hero">
+    <h1>Ask Claude about your own spending.</h1>
+    <p class="lead">Add StmtForge as a connector and Claude can answer "Which card should I use for flights?", "Where did my money go in October?" or "Is the Infinia worth it for me?" from your real statements.</p>
+  </section>
+  <section class="section">
+    <div class="split">
+      <div>
+        <h2>Claude on web, desktop and mobile</h2>
+        <div class="steps">
+          <div class="step"><h3>Open connectors</h3><p>In Claude, go to Settings, then Connectors, then Add custom connector.</p></div>
+          <div class="step"><h3>Paste the URL</h3><p>Name it StmtForge and paste the address shown on this page.</p></div>
+          <div class="step"><h3>Approve</h3><p>Click Connect, sign in with Google and approve access.</p></div>
+        </div>
+      </div>
+      <div>
+        <h3>Connector URL</h3>
+        <pre data-mcp>https://YOUR-DOMAIN/mcp</pre>
+        <button class="btn primary" type="button" data-copy>Copy URL</button>
+        <h3 class="spaced">Claude Code, Cursor and other MCP clients</h3>
+        <p class="muted">Any client with remote MCP and OAuth works with the same URL. For clients that only take a header, create a personal API token in the app under Connect and send it as a Bearer token.</p>
+        <pre data-mcp>claude mcp add --transport http stmtforge https://YOUR-DOMAIN/mcp</pre>
+        <h3 class="spaced">Prefer it fully local?</h3>
+        <p class="muted">The open-source server runs on your machine, reads PDFs from disk and needs no account.</p>
+        <pre>pip install "stmtforge[mcp]"
+claude mcp add stmtforge -- stmtforge mcp</pre>
+      </div>
+    </div>
+  </section>
+  <section class="section">
+    <h2>What Claude can do once connected</h2>
+    <ul class="facts">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span><b>Import from Gmail</b> on request, if you connected Gmail in the app.</span></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span><b>Read</b> your statements, transactions and spend summary.</span></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span><b>Rank cards</b> and build the best two or three card combination.</span></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span><b>Pick a card</b> from the ones you hold for any purchase.</span></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span><b>Disconnect</b> any time from the app, under Connect.</span></li>
+    </ul>
+  </section>
+</main>
+<footer class="site-foot">
+  <div class="wrap in">
+    <span>StmtForge is open source (MIT). Not financial advice: card terms change, so confirm with your issuer.</span>
+    <nav><a href="/privacy">Privacy</a><a href="/connect">Claude connector</a><a href="https://github.com/madhav921/Card-Statement-Analyser">GitHub</a></nav>
+  </div>
+</footer>
+<script src="/static/site.js" defer></script>
+</body>
+</html>

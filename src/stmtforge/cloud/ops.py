@@ -33,7 +33,7 @@ class Quotas:
         return self.s.plans.get(plan) or self.s.plans["free"]
 
     async def check(self, user: dict, event: str) -> None:
-        if event not in BILLABLE_EVENTS:
+        if event not in BILLABLE_EVENTS or user["plan"] == "owner":
             return
         used = (await anyio.to_thread.run_sync(self.repo.get_usage, user["id"])).get(event, 0)
         lim = self.limits(user["plan"])

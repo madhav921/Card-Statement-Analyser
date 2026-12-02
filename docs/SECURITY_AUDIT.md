@@ -44,6 +44,10 @@ or other tenants.
 | 14 | Low | Duplicate concurrent uploads charged quota twice. (Graphify P2) | Quota is recorded only when the statement is actually stored. | `test_race_duplicate_upload_is_free` |
 | 15 | Low | No HSTS outside Caddy. | App sends HSTS on https. | |
 | 16 | Info | GitHub Actions on mutable tags; Apify image ran as root. | All actions pinned to commit SHAs; non-root user. | |
+| 17 | Medium | Gmail import adds a long-lived Google refresh token and PDF password hints. | Read-only scope; both AES-GCM encrypted with per-user AAD; grant checked for the scope; revoked at Google on disconnect; auto-unlinked on `invalid_grant`; message ids kept only as HMACs; no email content stored. | `test_gmail_owner.py` |
+| 18 | Medium | Gmail link CSRF: an attacker could try to attach their mailbox to a victim's session. | Signed state bound to the signed-in user id and the state cookie; link only if the callback's session user matches. | |
+| 19 | Low | Owner plan by email could be claimed via dev login. | Owner requires a Google `sub`; `dev:` identities only count where dev login is allowed (never prod). | `test_owner_requires_real_google_identity` |
+| 20 | Low | Client router called `loaders[hash]`, reaching `Object.prototype` members (`#constructor`). (Semgrep) | `Object.hasOwn` check. | |
 
 ## Controls verified (no change needed)
 

@@ -30,6 +30,7 @@ from stmtforge.cloud.api import build_api_routes
 from stmtforge.cloud.auth import WebAuth
 from stmtforge.cloud.connector import build_connector
 from stmtforge.cloud.db import get_engine, init_db
+from stmtforge.cloud.gmail_sync import GmailSync
 from stmtforge.cloud.ops import EdgeMiddleware, Quotas, RateLimiter, metrics_payload
 from stmtforge.cloud.repo import Repo
 from stmtforge.cloud.settings import Settings, get_settings
@@ -42,11 +43,12 @@ def create_app(settings: Settings | None = None):
     s = settings or get_settings()
     engine = get_engine(s.database_url)
     init_db(engine)
-    repo = Repo(engine, s.data_key, s.secret_key)
+    repo = Repo(engine, s.data_key, s.secret_key, s.owner_emails, allow_dev_owner=s.dev_login)
     quotas = Quotas(repo, s)
     accounts = Accounts(repo, quotas, s.parse_concurrency)
     web = WebAuth(repo, s)
-    connector = build_connector(repo, accounts, s)
+    gmail = GmailSync(repo, accounts, s)
+    connector = build_connector(repo, accounts, s, gmail)
 
     async def health(request: Request):
         try:
@@ -92,10 +94,11 @@ def create_app(settings: Settings | None = None):
         Route("/.well-known/assetlinks.json", assetlinks),
         Route("/auth/google/start", web.google_start),
         Route("/auth/google/callback", web.google_callback),
+        Route("/auth/gmail/start", web.gmail_start),
         Route("/auth/dev", web.dev_login),
         Route("/auth/logout", web.logout, methods=["POST"]),
         Route("/oauth/consent", web.consent, methods=["GET", "POST"]),
-        *build_api_routes(repo, accounts, web, s),
+        *build_api_routes(repo, accounts, web, s, gmail),
         Mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static"),
     ]
 

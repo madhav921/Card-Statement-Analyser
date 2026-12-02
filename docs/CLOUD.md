@@ -101,12 +101,36 @@ This runs at $0: Vercel Hobby for the app (Mumbai `bom1`, HTTPS on
 | Database | Supabase project `stmtforge`; role `stmtforge_app` (non-superuser, no BYPASSRLS) owning schema `stmtforge`, which the Supabase Data API doesn't expose |
 | `DATABASE_URL` | Transaction pooler, from Supabase → Connect → Transaction pooler: `postgresql://stmtforge_app.<project-ref>:<password>@<pooler-host>:6543/postgres` |
 | Secrets (Vercel, type Sensitive) | `STMTFORGE_SECRET_KEY`, `STMTFORGE_DATA_KEY`, `METRICS_TOKEN`, `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
-| Plain env | `STMTFORGE_BASE_URL=https://stmtforge.vercel.app`, `STMTFORGE_ENV=prod`, `TRUST_PROXY=1`, `PARSE_CONCURRENCY=2` |
+| Plain env | `OWNER_EMAILS`, `STMTFORGE_BASE_URL=https://stmtforge.vercel.app`, `STMTFORGE_ENV=prod`, `TRUST_PROXY=1`, `PARSE_CONCURRENCY=2` |
 
 Limits on the free tiers:
 - Vercel request bodies max out at 4.5 MB, so PDFs are capped at 3 MB.
 - Rate limits are per function instance; add Upstash Redis as `REDIS_URL` for global limits.
 - Supabase Free pauses after a week without activity; any request wakes it.
+
+## Gmail import
+
+`/auth/gmail/start` asks Google for `gmail.readonly` with offline access and
+returns through the same `/auth/google/callback` (no extra redirect URI). The
+refresh token and the user's PDF password hints are stored AES-GCM encrypted in
+`user_secrets`. `POST /api/gmail/sync` reuses the local fetcher's rules
+(`stmtforge.gmail.rules.GmailRules`: keywords, bank sender domains, exclusions,
+attachment filters), parses PDFs in memory and works in 35-second batches; the
+client repeats the call while `remaining > 0`. Processed messages are recorded
+only as HMACs in `gmail_seen`. Claude can run the same import through the
+`sync_gmail_statements` tool.
+
+Google setup: enable the Gmail API in the Cloud project, and add the
+`gmail.readonly` scope on Google Auth Platform → Data Access. While the app is
+in Testing, only listed test users can connect Gmail. `gmail.readonly` is a
+restricted scope, so opening Gmail import to the public requires Google's
+verification and a CASA security assessment.
+
+## Owner account
+
+`OWNER_EMAILS` (comma-separated) gives those Google-verified accounts the
+`owner` plan: every feature and no quotas. Dev logins never count as the owner
+in production.
 
 ## Deploy (VPS)
 
@@ -150,5 +174,5 @@ with `STMTFORGE_IMAGE=ghcr.io/madhav921/stmtforge-cloud:latest`.
 See `deploy/.env.example`. Key settings: `STMTFORGE_BASE_URL` (Compose derives it
 from `DOMAIN`), `DATABASE_URL`, `REDIS_URL`, `FREE_PARSES` / `FREE_ANALYSES` /
 `PRO_PARSES` / `PRO_ANALYSES` / `PRO_PRICE_INR`, `PARSE_CONCURRENCY`,
-`WEB_CONCURRENCY`, `METRICS_TOKEN`, and `STMTFORGE_DEV_LOGIN` (dev and CI only;
+`WEB_CONCURRENCY`, `METRICS_TOKEN`, `OWNER_EMAILS`, and `STMTFORGE_DEV_LOGIN` (dev and CI only;
 refused when `STMTFORGE_ENV=prod`).

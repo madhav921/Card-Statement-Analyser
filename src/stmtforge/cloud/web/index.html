@@ -1,21 +1,119 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0f766e"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/static/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/static/icon-192.png"><link rel="stylesheet" href="/static/app.css"><title>StmtForge: credit card statements to smarter cards</title>
-<meta name="description" content="Parse Indian credit card statements, see where your money goes, and find the cards that pay you most. Web, Android and Claude.">
-</head><body><header class="top"><div class="wrap"><a class="brand" href="/"><img src="/static/icon.svg" alt="">StmtForge</a><nav class="links"><a class="hide-sm" href="/#pricing">Pricing</a><a class="hide-sm" href="/connect">Claude connector</a><a class="hide-sm" href="https://github.com/madhav921/Card-Statement-Analyser">GitHub</a><a class="btn primary sm" href="/app">Open app</a></nav></div></header>
-<main class="wrap">
-<section class="hero"><span class="tag">HDFC · ICICI · SBI · Axis · Kotak · Yes · CSB · Federal · IDFC FIRST</span>
-<h1>Your credit card statements, turned into the right cards.</h1>
-<p class="lead">Upload a statement PDF. StmtForge unlocks it, categorises every transaction and ranks 30 Indian cards by what they would actually have earned you, after fees, caps and waivers.</p>
-<p><a class="btn primary" href="/app">Get started free</a> <a class="btn" href="/connect">Use it in Claude</a></p></section>
-<section class="grid g3">
-<div class="card"><h3>Real spend, not a quiz</h3><p class="muted">Recommendations come from your parsed transactions, not self-reported preferences.</p></div>
-<div class="card"><h3>Best card per purchase</h3><p class="muted">Tell it the cards you hold; ask which one to swipe at Swiggy, Amazon or the airport.</p></div>
-<div class="card"><h3>Everywhere you are</h3><p class="muted">Website, installable Android app, and a Claude connector that answers questions about your own spend.</p></div>
-</section>
-<section id="pricing"><h2>Pricing</h2><div class="grid g3">
-<div class="card"><span class="tag">Open source</span><div class="price">Free</div><p class="muted">Runs on your computer. Statements never leave it.</p><ul class="ticks"><li>CLI, dashboard and local MCP server</li><li>Unlimited statements</li><li>Gmail auto-fetch, local LLM fallback</li></ul><pre>pip install "stmtforge[mcp]"</pre></div>
-<div class="card"><span class="tag">Cloud</span><div class="price">₹0</div><p class="muted">Sign in with Google and go.</p><ul class="ticks"><li>5 statements / month</li><li>30 card analyses / month</li><li>Web, Android, Claude connector</li></ul><a class="btn" href="/app">Start free</a></div>
-<div class="card"><span class="tag">Cloud Pro</span><div class="price">₹199<span class="small muted">/month</span></div><p class="muted">For people juggling several cards.</p><ul class="ticks"><li>100 statements / month</li><li>1,000 card analyses / month</li><li>Everything in Free</li></ul><a class="btn primary" href="/app#account">Upgrade</a></div>
-</div></section>
-<section class="grid g2"><div class="card"><h3>Privacy by design</h3><p class="muted">PDFs and passwords are processed in memory and deleted immediately. Transaction descriptions are encrypted at rest. Export or erase everything with one click.</p><a href="/privacy">How your data is handled</a></div>
-<div class="card"><h3>Transparent card rules</h3><p class="muted">Every reward rule lives in a public, versioned database with a last-verified date. No referral fees, so no bias.</p><a href="https://github.com/madhav921/stmtforge-cards-db">stmtforge-cards-db</a></div></section>
-</main><footer><div class="wrap">StmtForge · open source (MIT) · <a href="/privacy">Privacy</a> · <a href="https://github.com/madhav921/Card-Statement-Analyser">GitHub</a> · Not financial advice; card terms change, verify with the issuer.</div></footer></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>StmtForge: find the credit card that pays you most</title>
+<meta name="description" content="StmtForge reads your Indian credit card statements, straight from Gmail or a PDF, and ranks 30 cards by what they would really have earned you. Web, Android and Claude.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="preload" href="/static/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="site-head" id="head">
+  <div class="wrap in">
+    <a class="brand" href="/" aria-label="StmtForge home"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="/static/icon.svg#mark"/></svg>StmtForge</a>
+    <nav class="site-nav">
+      <a href="#how">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="/connect">Claude connector</a>
+      <a href="https://github.com/madhav921/Card-Statement-Analyser">GitHub</a>
+      <a class="btn primary sm" href="/app">Open app</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="wrap hero">
+    <div>
+      <h1>Find the card that pays you most.</h1>
+      <p class="lead">StmtForge pulls your credit card statements from Gmail in one click, unlocks and categorises every transaction, then ranks 30 Indian cards by what they would actually have earned you after fees, caps and waivers.</p>
+      <div class="ctas">
+        <a class="btn primary lg" href="/app">Start free with Google</a>
+        <a class="btn lg ghost" href="/connect">Use it inside Claude</a>
+      </div>
+      <p class="banks">Reads statements from HDFC, ICICI, SBI Card, Axis, Kotak, Yes, IDFC FIRST, Federal and CSB.</p>
+    </div>
+    <div class="stage" aria-hidden="true">
+      <div class="metal" id="metal">
+        <div class="row"><span class="chip"></span><span class="foilmark"></span></div>
+        <div class="digits">4218 •••• •••• 0921</div>
+        <div class="row"><span>Card holder<b>YOUR NAME</b></span><span>Best fit<b>Swiggy HDFC</b></span></div>
+      </div>
+      <div class="slip">
+        <div class="lines">
+          <div class="line"><span class="faint">02 Nov</span><span>Swiggy Instamart</span><span class="cat">Food</span></div>
+          <div class="line"><span class="faint">05 Nov</span><span>IndiGo 6E-512</span><span class="cat">Travel</span></div>
+          <div class="line"><span class="faint">09 Nov</span><span>Amazon Pay</span><span class="cat">Shopping</span></div>
+          <div class="line"><span class="faint">14 Nov</span><span>BESCOM bill</span><span class="cat">Utilities</span></div>
+        </div>
+        <div class="verdict"><span class="muted">Example: switching your main card could earn</span><b>₹14,200/yr</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how">
+    <div class="wrap">
+      <h2>From inbox to the right card in under a minute.</h2>
+      <p class="intro">No forms about your lifestyle. The recommendation comes from what you really spent.</p>
+      <div class="steps">
+        <div class="step"><h3>Connect Gmail</h3><p>Read-only access. StmtForge looks only for statement emails from your banks and ignores everything else.</p></div>
+        <div class="step"><h3>Unlock and categorise</h3><p>Save your PDF password hints once. Each statement is opened, parsed and sorted into food, travel, fuel, bills and more.</p></div>
+        <div class="step"><h3>Rank every card</h3><p>See net yearly value per card, the best two-card combination, and which of your cards to swipe for each purchase.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>Wherever you ask the question.</h2>
+      <p class="intro">One account, the same numbers everywhere.</p>
+      <div class="surfaces">
+        <div class="surface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><h3>Web</h3><p>A full dashboard of spend, statements, transactions and card rankings.</p></div>
+        <div class="surface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><h3>Android</h3><p>Install it from the browser and check the best card at the checkout counter.</p></div>
+        <div class="surface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/><path d="M12 8v4l3 2"/></svg><h3>Claude</h3><p>Ask "Is the Infinia worth it for me?" and Claude answers from your own statements.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap split">
+      <div>
+        <h2>Your statements stay yours.</h2>
+        <p class="muted">Card rules live in a public, versioned database with no referral fees behind the rankings. The whole app is open source, and you can run it entirely on your own computer.</p>
+        <a href="/privacy">Read how your data is handled</a>
+      </div>
+      <ul class="facts">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span><b>PDFs are never stored.</b> They are parsed in memory and dropped.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span><b>Encrypted at rest.</b> Descriptions, Gmail access and password hints use AES-256-GCM tied to your account.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span><b>Read-only Gmail.</b> Disconnect any time and the access is revoked at Google.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span><b>Export or erase</b> everything in one click.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="pricing">
+    <div class="wrap">
+      <h2>Pricing</h2>
+      <p class="intro">Start free. Pay only if you juggle a lot of cards.</p>
+      <div class="plans">
+        <div class="plan"><h3>Open source</h3><div class="price">Free</div><p class="muted">Runs on your computer. Nothing leaves it.</p><ul><li>CLI, dashboard and local MCP server</li><li>Unlimited statements</li><li>Gmail auto-fetch</li></ul><pre>pip install "stmtforge[mcp]"</pre></div>
+        <div class="plan"><h3>Cloud</h3><div class="price">₹0</div><p class="muted">Sign in with Google and go.</p><ul><li>5 statements a month</li><li>30 card analyses a month</li><li>Web, Android and Claude</li></ul><a class="btn" href="/app">Start free</a></div>
+        <div class="plan pick"><h3>Cloud Pro</h3><div class="price">₹199<small> a month</small></div><p class="muted">For several cards and frequent checks.</p><ul><li>100 statements a month</li><li>1,000 card analyses a month</li><li>Everything in Cloud</li></ul><a class="btn primary" href="/app#account">Upgrade to Pro</a></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap in">
+    <span>StmtForge is open source (MIT). Not financial advice: card terms change, so confirm with your issuer.</span>
+    <nav><a href="/privacy">Privacy</a><a href="/connect">Claude connector</a><a href="https://github.com/madhav921/Card-Statement-Analyser">GitHub</a></nav>
+  </div>
+</footer>
+<script src="/static/site.js" defer></script>
+</body>
+</html>
