@@ -440,6 +440,21 @@ class Repo:
             return {r[0] for r in c.execute(select(T.gmail_seen.c.msg_key).where(
                 T.gmail_seen.c.user_id == user_id))}
 
+    def clear_gmail_seen(self, user_id: str, statuses: tuple[str, ...] | None = None) -> None:
+        """Forget which messages were looked at, so a re-check sees them again."""
+        cond = T.gmail_seen.c.user_id == user_id
+        if statuses:
+            cond = and_(cond, T.gmail_seen.c.status.in_(statuses))
+        with self.engine.begin() as c:
+            c.execute(delete(T.gmail_seen).where(cond))
+
+    def gmail_seen_counts(self, user_id: str) -> dict[str, int]:
+        with self.engine.connect() as c:
+            rows = c.execute(select(T.gmail_seen.c.status, func.count())
+                             .where(T.gmail_seen.c.user_id == user_id)
+                             .group_by(T.gmail_seen.c.status)).all()
+        return {r[0]: r[1] for r in rows}
+
     def mark_gmail_seen(self, user_id: str, msg_key: str, status: str) -> None:
         with self.engine.begin() as c:
             c.execute(delete(T.gmail_seen).where(and_(T.gmail_seen.c.user_id == user_id,

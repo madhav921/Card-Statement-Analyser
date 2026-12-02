@@ -311,3 +311,12 @@ main.card ul{color:var(--muted);padding-left:18px}
 .drop #up-limit{display:block;margin-top:6px}
 .gmail select{width:auto;min-width:170px}
 .recs .badge.warn,#rc-thin .badge.warn{height:auto;padding:8px 12px;white-space:normal;text-align:left;line-height:1.4;margin:0 0 4px}
+
+.insight{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.insight:last-child{border-bottom:0}
+.insight .dot{width:8px;height:8px;border-radius:50%;margin-top:7px;background:var(--faint)}
+.insight .dot.up{background:var(--bad)}
+.insight .dot.down{background:var(--good)}
+.notice{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px;padding:14px 16px;border-radius:var(--r-m);border:1px solid rgba(240,198,116,.35);background:rgba(240,198,116,.07);font-size:14px}
+.notice b{color:var(--warn)}
+.notice .btn{margin-left:auto}

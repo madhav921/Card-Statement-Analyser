@@ -74,6 +74,10 @@
           <div class="panel"><div class="panel-head"><h3>Where it went</h3></div><div class="bars" id="cats"></div></div>
         </div>
         <div class="grid g2">
+          <div class="panel"><div class="panel-head"><h3>What changed</h3></div><div id="insights"></div></div>
+          <div class="panel"><div class="panel-head"><h3>Recurring and subscriptions</h3><span class="badge" id="rec-total"></span></div><div class="table-wrap"><table><thead><tr><th>Merchant</th><th class="hide-sm">Category</th><th class="num">Months</th><th class="num">Average</th><th class="num">A year</th></tr></thead><tbody id="recurring"></tbody></table></div><p class="small faint" id="rec-empty"></p></div>
+        </div>
+        <div class="grid g2">
           <div class="panel"><div class="panel-head"><h3>Top merchants</h3></div><div class="bars" id="merchants"></div></div>
           <div class="panel" id="ov-cards"><div class="panel-head"><h3>Cards worth getting</h3><a class="btn sm" href="#cards">See all</a></div><p class="small faint">Cards available in the market, ranked on your spend. Not the cards you hold.</p><div class="recs" id="ov-recs"><p class="muted small">Ranking…</p></div></div>
         </div>
@@ -91,9 +95,11 @@
             <label for="gm-range" class="sr">How far back</label>
             <select id="gm-range" class="hidden"><option value="">New statements only</option><option value="12">Last 12 months</option><option value="24">Last 2 years</option><option value="48">Everything (4 years)</option></select>
             <button class="btn primary hidden" id="gm-sync" type="button">Import statements</button>
+            <button class="btn hidden" id="gm-recheck" type="button">Re-check skipped</button>
             <button class="btn ghost hidden" id="gm-off" type="button">Disconnect</button>
           </div>
         </div>
+        <div id="gm-locked" class="hidden"></div>
         <div id="gm-run" class="hidden">
           <div class="progress"><div id="gm-bar"></div></div>
           <div class="tally" id="gm-tally"></div>

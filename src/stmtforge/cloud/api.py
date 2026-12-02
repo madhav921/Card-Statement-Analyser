@@ -169,6 +169,10 @@ def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Set
             txn_type=q.get("type") or None, limit=qint(request, "limit", 200, 1, 2000))
 
     @endpoint()
+    async def insights(request, user):
+        return await accounts.insights(user, qint(request, "months", 6))
+
+    @endpoint()
     async def summary(request, user):
         return await accounts.summary(user, qint(request, "months", 6))
 
@@ -227,7 +231,8 @@ def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Set
         d = await body(request)
         months = d.get("months")
         return await gmail.sync(user, full=bool(d.get("full")),
-                                months=int(months) if months else None)
+                                months=int(months) if months else None,
+                                recheck=bool(d.get("recheck")))
 
     @endpoint()
     async def pdf_profile(request, user):
@@ -327,6 +332,7 @@ def build_api_routes(repo: Repo, accounts: Accounts, web: WebAuth, settings: Set
         R("/api/statements", statements), R("/api/statements", upload, methods=["POST"]),
         R("/api/statements/{sid}", delete_statement, methods=["DELETE"]),
         R("/api/transactions", transactions), R("/api/summary", summary),
+        R("/api/insights", insights),
         R("/api/recommendations", recommendations, methods=["POST"]),
         R("/api/portfolio", portfolio, methods=["POST"]),
         R("/api/compare", compare, methods=["POST"]),

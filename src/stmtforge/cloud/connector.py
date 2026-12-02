@@ -99,9 +99,10 @@ def build_connector(repo: Repo, accounts: Accounts, settings: Settings, gmail=No
         async def sync_gmail_statements(
             full: Annotated[bool, Field(description="Re-scan several years of mail instead of only new mail.")] = False,
             months: Annotated[int | None, Field(ge=1, le=120, description="How many months back to search.")] = None,
+            recheck: Annotated[bool, Field(description="Look again at emails skipped or locked before.")] = False,
         ) -> dict:
             """Import new credit card statements from the user's connected Gmail (read-only) into their account. Runs in batches: call again while `remaining` > 0. Reports how many statement emails were found and why any were skipped. If Gmail is not connected, ask the user to connect it on the StmtForge website (Import tab)."""
-            return await call(gmail.sync(await user(), full=full, months=months))
+            return await call(gmail.sync(await user(), full=full, months=months, recheck=recheck))
 
     @server.tool(annotations=RO)
     async def list_statements() -> list[dict]:
@@ -118,6 +119,11 @@ def build_connector(repo: Repo, accounts: Accounts, settings: Settings, gmail=No
         """The user's transactions, newest first."""
         return await call(accounts.transactions(await user(), months=months, category=category,
                                                 txn_type=txn_type, limit=limit))
+
+    @server.tool(annotations=RO)
+    async def spend_insights(months: Months = 6) -> dict:
+        """What changed in the user's spending: month-on-month movement, the categories behind it, and recurring subscriptions with an estimated annual cost."""
+        return await call(accounts.insights(await user(), months))
 
     @server.tool(annotations=RO)
     async def spend_summary(months: Months = 6) -> dict:

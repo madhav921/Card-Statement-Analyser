@@ -132,6 +132,21 @@ loaders.overview = async () => {
   $("#ov-range").textContent = bm.length ? `${bm[0].month} to ${bm[bm.length - 1].month}` : "";
   bars($("#cats"), (s.by_category || []).slice(0, 8).map((c) => [c.category, c.total]), s.by_category?.[0]?.total);
   bars($("#merchants"), (s.top_merchants || []).slice(0, 8).map((m) => [m.merchant, m.total]), s.top_merchants?.[0]?.total);
+  api("/api/insights?months=" + months()).then((ins) => {
+    $("#insights").replaceChildren(...(ins.notes.length
+      ? ins.notes.map((n) => el("div", { class: "insight" },
+          el("span", { class: "dot " + (n.change_pct > 0 || n.change > 0 ? "up" : "down") }),
+          el("span", {}, n.text)))
+      : [el("p", { class: "muted small" }, "Import a second month to see what changed.")]));
+    $("#rec-total").textContent = ins.recurring.length
+      ? inr(ins.recurring_annual_estimate) + " a year" : "";
+    $("#recurring").replaceChildren(...ins.recurring.slice(0, 8).map((r) => el("tr", {},
+      el("td", {}, r.merchant), el("td", { class: "hide-sm small muted" }, r.category || ""),
+      el("td", { class: "num" }, r.months_active), el("td", { class: "num amt" }, inr(r.average)),
+      el("td", { class: "num amt" }, inr(r.estimated_annual)))));
+    $("#rec-empty").textContent = ins.recurring.length ? ""
+      : "Nothing charged in three or more separate months yet.";
+  }).catch(() => {});
   const thin = thinDataNote(s);
   api("/api/recommendations", { method: "POST", body: { months: months(), top_n: 3 } })
     .then((r) => { recList($("#ov-recs"), r.recommendations, 3); if (thin) $("#ov-recs").prepend(thin); })
@@ -163,6 +178,13 @@ loaders.import = async () => {
   else $("#gm-status").textContent = "Connect once with read-only access. StmtForge only looks at statement emails from your banks.";
   ["#gm-sync", "#gm-range", "#gm-off"].forEach((id) => show(id, g.connected));
   show("#gm-connect", g.available && !g.connected);
+  const seen = g.seen || {}, locked = seen.locked || 0, skipped = seen.skipped || 0;
+  show("#gm-recheck", g.connected && (locked + skipped + (seen.failed || 0)) > 0);
+  $("#gm-locked").classList.toggle("hidden", !locked);
+  if (locked) $("#gm-locked").replaceChildren(el("div", { class: "notice" },
+    el("b", {}, `${locked} statement${locked > 1 ? "s" : ""} could not be opened.`),
+    el("span", {}, " They are password-protected. Save your hints below, then choose Re-check skipped."),
+    el("button", { class: "btn sm", type: "button", onclick: () => runSync(true) }, "Re-check now")));
   $("#pp-badge").textContent = pp.configured ? "Saved" : "Not set";
   $("#pp-badge").className = "badge " + (pp.configured ? "good" : "warn");
   $("#pp-name").placeholder = pp.name || "Madhav P"; $("#pp-dob").placeholder = pp.dob || "DDMMYYYY";
@@ -172,7 +194,7 @@ loaders.import = async () => {
 let syncing = false;
 const TALLY = [["imported", "imported", "good"], ["duplicate", "already had", ""],
   ["locked", "need a password", "warn"], ["failed", "failed", "bad"], ["skipped", "not statements", ""]];
-async function runSync() {
+async function runSync(recheck = false) {
   if (syncing) return; syncing = true;
   const range = $("#gm-range").value;
   $$("#gm-acts button, #gm-range").forEach((b) => b.disabled = true);
@@ -185,7 +207,8 @@ async function runSync() {
   try {
     for (let i = 0; i < 60; i++) {
       $("#gm-line").textContent = i ? "Reading statements…" : "Searching your inbox…";
-      const r = await api("/api/gmail/sync", { method: "POST", body: { months: range ? Number(range) : null } });
+      const r = await api("/api/gmail/sync", { method: "POST",
+        body: { months: range ? Number(range) : null, recheck: recheck && i === 0 } });
       if (found === null) found = r.found;
       scanned += Object.values(r.counts).reduce((a, b) => a + b, 0);
       for (const k in r.counts) total[k] = (total[k] || 0) + r.counts[k];
@@ -205,7 +228,8 @@ async function runSync() {
   } catch (e) { $("#gm-line").textContent = e.message; fail(e); }
   finally { syncing = false; $$("#gm-acts button, #gm-range").forEach((b) => b.disabled = false); loaders.import().catch(() => {}); }
 }
-$("#gm-sync").addEventListener("click", () => runSync());
+$("#gm-sync").addEventListener("click", () => runSync(false));
+$("#gm-recheck").addEventListener("click", () => runSync(true));
 $("#gm-off").addEventListener("click", async () => {
   if (!confirm("Disconnect Gmail? StmtForge's access is revoked at Google. Imported statements stay.")) return;
   await api("/api/gmail", { method: "DELETE" }).catch(fail); toast("Gmail disconnected"); loaders.import();
@@ -218,7 +242,7 @@ $("#pp-form").addEventListener("submit", async (e) => {
   try {
     await api("/api/pdf-profile", { method: "PUT", body });
     ["#pp-name", "#pp-dob", "#pp-pan", "#pp-l4", "#pp-custom"].forEach((s) => $(s).value = "");
-    toast("Password hints saved"); loaders.import();
+    toast("Password hints saved"); await loaders.import(); runSync(true);
   } catch (err) { fail(err); }
 });
 $("#pp-clear").addEventListener("click", async () => {
@@ -402,7 +426,14 @@ $("#delete-acct").addEventListener("click", async () => {
 
 // ── boot ─────────────────────────────────────────────────────────────────────
 (async () => {
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) {
+    const had = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (had && !reloading) { reloading = true; location.reload(); }
+    });
+    navigator.serviceWorker.register("/sw.js").then((r) => r.update()).catch(() => {});
+  }
   CONFIG = await api("/api/config").catch(() => ({ banks: [] }));
   CONFIG.banks?.forEach((b) => $("#bank").append(el("option", { value: b.bank }, b.name)));
   if ($("#up-limit")) $("#up-limit").textContent = `Up to ${CONFIG.max_upload_mb || 10} MB each`;

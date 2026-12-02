@@ -73,6 +73,10 @@ class Accounts:
         txns = await self._history(user, months)
         return await self._t(service.summarize_spend, txns)
 
+    async def insights(self, user: dict, months: int = 6) -> dict:
+        txns = await self._history(user, months)
+        return await self._t(service.spend_insights, txns)
+
     async def recommend(self, user: dict, *, months: int = 6, budget: dict | None = None,
                         **opts) -> dict:
         await self.quotas.check(user, EVENT_ANALYSIS)
