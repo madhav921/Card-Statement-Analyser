@@ -143,6 +143,15 @@ def main():
         help="Show per-category reward breakdown",
     )
 
+    # ── mcp ───────────────────────────────────────────────────
+    mcp_parser = sub.add_parser(
+        "mcp", help="Run the free local MCP server for Claude, Cursor and other AI clients")
+    try:
+        from stmtforge.mcp.cli import add_arguments as _mcp_args
+        _mcp_args(mcp_parser)
+    except Exception:
+        pass
+
     # ── cards ─────────────────────────────────────────────────
     cards_parser = sub.add_parser("cards", help="Manage the card benefits database")
     cards_sub = cards_parser.add_subparsers(dest="cards_action", help="cards sub-commands")
@@ -188,6 +197,14 @@ def main():
     elif args.command == "cards":
         _run_cards(args)
 
+    elif args.command == "mcp":
+        try:
+            from stmtforge.mcp.cli import run as _run_mcp
+        except ImportError:
+            print("MCP support is not installed. Run: pip install 'stmtforge[mcp]'",
+                  file=sys.stderr)
+            sys.exit(1)
+        _run_mcp(args)
     elif args.command == "reset":
         _run_reset(args)
 
@@ -197,64 +214,69 @@ def _run_suggest(args) -> None:
     from pathlib import Path
 
     from stmtforge.suggestor.card_db import CardDB
-    from stmtforge.suggestor.spend_vector import SpendVector
     from stmtforge.suggestor.optimizer import rank_cards, best_n_card_combo
     from stmtforge.suggestor.report import format_cli_table, export_html_report
 
-    # ── Build spend vector from DB ────────────────────────────
+    from stmtforge.database.db import Database
+    from stmtforge.suggestor.report import format_why_bullets
+    from stmtforge.suggestor.spend_vector import build_spend_vector
+    from stmtforge.utils.config import load_config, resolve_path
+
+    # ── Build spend vector from the pipeline database ─────────
     try:
-        import sqlite3
-        db_path = Path("data/ccanalyser.db")
-        if not db_path.exists():
-            print(
-                "No database found. Run `stmtforge run` first to parse your statements.",
-                file=sys.stderr,
-            )
-            sys.exit(1)
-        with sqlite3.connect(db_path) as conn:
-            spend_vector = SpendVector.from_db(conn, months=args.months)
+        db_path = resolve_path(load_config()["database"]["path"])
+    except FileNotFoundError as exc:
+        print(str(exc), file=sys.stderr)
+        sys.exit(1)
+    if not db_path.exists():
+        print(
+            "No database found. Run `stmtforge run` first to parse your statements.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    try:
+        spend_vector = build_spend_vector(Database(str(db_path)), months=args.months)
     except Exception as exc:
         print(f"Error reading transaction data: {exc}", file=sys.stderr)
         sys.exit(1)
 
     if not spend_vector.categories:
-        print("No transactions found for the specified period.", file=sys.stderr)
+        print(
+            f"No debit transactions in the last {args.months} months. "
+            "Try a larger --months value.",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
-    # ── Load card database ────────────────────────────────────
     card_db = CardDB()
-    cards = card_db.all_cards()
+    goal = None if args.goal in (None, "any") else args.goal
+    ranked = rank_cards(
+        spend_vector, card_db, max_fee=args.max_fee, goal=goal,
+        free_only=args.free_only, top_n=max(args.top, 1),
+    )
+    if not ranked:
+        print("No cards match those filters.", file=sys.stderr)
+        sys.exit(1)
 
-    # ── Apply filters ─────────────────────────────────────────
-    if args.free_only:
-        cards = [c for c in cards if c.get("annual_fee", 0) == 0]
-    elif args.max_fee is not None:
-        cards = [c for c in cards if c.get("annual_fee", 0) <= args.max_fee]
+    print(format_cli_table(ranked, spend_vector))
+    if args.verbose:
+        for rec in ranked:
+            print(f"\n#{rec.rank} {rec.card_name}")
+            print(format_why_bullets(rec))
 
-    if args.goal and args.goal != "any":
-        cards = [c for c in cards if args.goal in (c.get("tags") or [])]
-
-    # ── Rank cards ────────────────────────────────────────────
-    ranked = rank_cards(cards, spend_vector)
-    top_n = ranked[: args.top]
-
-    # ── Format output ─────────────────────────────────────────
-    table_str = format_cli_table(top_n, verbose=args.verbose)
-    print(table_str)
-
-    # ── Combo analysis ────────────────────────────────────────
     if args.combo:
-        combo_card_ids = [c["id"] for c in cards]
-        combo = best_n_card_combo(spend_vector, card_db, n=2, card_ids=combo_card_ids)
+        combo = best_n_card_combo(
+            spend_vector, card_db, n=2,
+            max_fee_per_card=args.max_fee, free_only=args.free_only,
+        )
         if combo and len(combo.cards) >= 2:
             names = " + ".join(r.card_name for r in combo.cards[:2])
             print("\n── Best 2-card combination ──────────────────────────────")
             print(f"  {names}")
             print(f"  Combined net annual value: \u20b9{combo.combined_net_annual_value:,.0f}")
 
-    # ── HTML export ───────────────────────────────────────────
     if args.export:
-        export_html_report(spend_vector, ranked, output_path=args.export)
+        export_html_report(ranked, spend_vector, output_path=args.export)
         print(f"\nHTML report saved to {args.export}")
 
 

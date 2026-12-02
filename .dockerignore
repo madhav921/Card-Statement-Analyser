@@ -1,0 +1,11 @@
+.git
+**/__pycache__
+**/*.pyc
+data
+tests
+assets
+docs
+android
+.github
+*.db
+.env

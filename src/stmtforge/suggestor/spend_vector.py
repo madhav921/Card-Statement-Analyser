@@ -88,6 +88,11 @@ _COMPILED_MERCHANTS: list[tuple[re.Pattern, str]] = [
 ]
 
 
+# Spend no card in the rules DB rewards. Left in, it falls through to each
+# card's "Others" rate and overstates value (fuel, EMIs/fees, rent, payments).
+REWARD_EXCLUDED_CATEGORIES = frozenset({"Payments & Transfers", "EMI & Fees", "Fuel", "Rent"})
+
+
 @dataclass
 class SpendVector:
     """Per-category monthly average spend derived from real parsed transactions.
@@ -200,6 +205,8 @@ def build_spend_vector(
         filters["bank"] = banks
 
     df = db.get_transactions(filters=filters)
+    if not df.empty and "category" in df.columns:
+        df = df[~df["category"].isin(REWARD_EXCLUDED_CATEGORIES)]
 
     if df.empty:
         return SpendVector(
@@ -256,6 +263,8 @@ def build_spend_vector_from_df(df: pd.DataFrame, months: int) -> SpendVector:
         Number of months to divide totals by to get monthly averages.
     """
     debits = df[df["type"] == "debit"] if "type" in df.columns else df
+    if "category" in debits.columns:
+        debits = debits[~debits["category"].isin(REWARD_EXCLUDED_CATEGORIES)]
 
     if debits.empty:
         date_from = date_to = date.today().strftime("%Y-%m-%d")

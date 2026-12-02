@@ -1,0 +1,4 @@
+{
+  "statement-parse": {"eventTitle": "Statement parsed", "eventDescription": "One credit card statement PDF parsed into categorised transactions.", "eventPriceUsd": 0.03},
+  "analysis": {"eventTitle": "Card analysis", "eventDescription": "One card recommendation, portfolio optimisation or comparison run.", "eventPriceUsd": 0.01}
+}
