@@ -62,8 +62,8 @@ Upgrading from 1.x: version 2 drops the folder pipeline, the saved SQLite histor
 ## Work on it
 
 ```bash
-git clone https://github.com/madhav921/stmtforge
-cd stmtforge
+git clone https://github.com/madhav921/Card-Statement-Analyser
+cd Card-Statement-Analyser
 pip install -e ".[dev]"
 pytest
 ```
