@@ -1,0 +1,87 @@
+id: sbi_cashback
+issuer: SBI Card
+name: "SBI Card Cashback"
+network: Visa
+annual_fee: 999
+joining_fee: 999
+reward_currency: cashback
+reward_unit_value: 1.0
+
+fee_waiver:
+  type: spend_threshold
+  annual_spend: 200000
+
+categories:
+  "Shopping":
+    earn_rate: 0.05
+    raw: "5% cashback on all online transactions"
+    cap_monthly_inr: 2000
+
+  "Food & Dining":
+    earn_rate: 0.05
+    raw: "5% cashback on online food ordering"
+    cap_monthly_inr: 2000
+
+  "Groceries":
+    earn_rate: 0.05
+    raw: "5% cashback on online grocery"
+    cap_monthly_inr: 2000
+
+  "Entertainment":
+    earn_rate: 0.05
+    raw: "5% cashback on online entertainment"
+    cap_monthly_inr: 2000
+
+  "Subscriptions":
+    earn_rate: 0.05
+    raw: "5% cashback on online subscriptions"
+    cap_monthly_inr: 2000
+
+  "Travel":
+    earn_rate: 0.05
+    raw: "5% cashback on online travel bookings"
+    cap_monthly_inr: 2000
+
+  "Transport":
+    earn_rate: 0.01
+    raw: "1% cashback on offline transport (fuel excluded)"
+    cap_monthly_inr: null
+
+  "Health":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  "Insurance":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.01
+    raw: "1% cashback on offline/other transactions"
+    cap_monthly_inr: null
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+  - "Insurance"
+  - "Utilities"
+  - "Education"
+
+tags: ['cashback', 'online']
+
+benefits:
+  domestic_lounge_per_year: 0
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+notes: >
+  5% on online spends at any merchant, 1% offline. SBI Card's own sheet caps cashback
+  at ₹4,000 per statement; since April 2026 the 5% part is reported to stop at ₹2,000.
+  Nothing on utilities, insurance, fuel, rent, wallets, education, jewellery,
+  railways or EMI. Caps here apply per category, so heavy users are still overstated.
+
+last_verified: "2026-12-23"
+source_url: "https://www.sbicard.com/en/personal/credit-cards/cashback/sbi-card-cashback.page"

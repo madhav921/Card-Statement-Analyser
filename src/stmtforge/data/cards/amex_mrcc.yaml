@@ -1,0 +1,91 @@
+id: amex_mrcc
+issuer: American Express
+name: "American Express Membership Rewards Credit Card"
+network: Amex
+annual_fee: 1500
+joining_fee: 0
+reward_currency: points
+reward_unit_value: 0.50
+
+fee_waiver:
+  type: spend_threshold
+  annual_spend: 150000
+
+categories:
+  "Food & Dining":
+    earn_rate: 0.02
+    raw: "2 MR per ₹50 on dining = 4 MR per ₹100 × ₹0.50 = 2% effective"
+    cap_monthly_inr: null
+
+  "Shopping":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50 = 1% effective at ₹0.50/MR"
+    cap_monthly_inr: null
+
+  "Groceries":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50"
+    cap_monthly_inr: null
+
+  "Travel":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50"
+    cap_monthly_inr: null
+
+  "Entertainment":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50"
+    cap_monthly_inr: null
+
+  "Transport":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50"
+    cap_monthly_inr: null
+
+  "Utilities":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50"
+    cap_monthly_inr: null
+
+  "Health":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.01
+    raw: "2 MR per ₹50 on all spends"
+    cap_monthly_inr: null
+
+milestones:
+  - spend_threshold_inr: 5000
+    period_months: 1
+    bonus_value_inr: 250
+    description: "1000 bonus MR on making 4+ transactions in a month (₹250 at ₹0.25/MR)"
+  - spend_threshold_inr: 150000
+    period_months: 12
+    bonus_value_inr: 9000
+    description: "18,000 bonus MR at ₹1.5L annual spend (₹9000 at ₹0.50/MR)"
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+  - "Insurance"
+
+tags: ['cashback', 'dining', 'milestone']
+
+benefits:
+  domestic_lounge_per_year: 0
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: false
+  zero_forex_markup: false
+
+notes: >
+  Amex MR points are worth ₹0.50/point when redeemed for Amex Gold Collection (Amazon,
+  Flipkart, Tanishq vouchers). Milestone of 18,000 bonus MR at ₹1.5L annual spend is
+  significant — worth ₹9,000 in vouchers. Monthly 1,000 MR bonus (₹500) for 4+
+  transactions adds up. Annual fee reduced/waived at ₹1.5L spend. Amex acceptance
+  has improved but still limited at small merchants.
+
+last_verified: "2026-05-01"
+source_url: "https://www.americanexpress.com/in/credit-cards/membership-rewards-credit-card/"

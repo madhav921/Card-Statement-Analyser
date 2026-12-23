@@ -1,0 +1,31 @@
+# Statements and local data
+*.pdf
+!src/stmtforge/web/static/sample-*.pdf
+/data/
+*.db
+*.csv
+*.log
+
+# Secrets
+.env
+.env.*
+credentials.json
+token.json
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.venv/
+venv/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

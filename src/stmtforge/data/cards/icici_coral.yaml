@@ -1,0 +1,80 @@
+id: icici_coral
+issuer: ICICI Bank
+name: "ICICI Bank Coral Credit Card"
+network: Visa
+annual_fee: 500
+joining_fee: 500
+reward_currency: points
+reward_unit_value: 0.25
+
+fee_waiver:
+  type: spend_threshold
+  annual_spend: 150000
+
+categories:
+  "Food & Dining":
+    earn_rate: 0.005
+    raw: "2 RP per ₹100 on dining (2 × ₹0.25 / 100 = 0.5%)"
+    cap_monthly_inr: null
+
+  "Groceries":
+    earn_rate: 0.005
+    raw: "2 RP per ₹100 on grocery"
+    cap_monthly_inr: null
+
+  "Utilities":
+    earn_rate: 0.005
+    raw: "2 RP per ₹100 on utilities"
+    cap_monthly_inr: null
+
+  "Shopping":
+    earn_rate: 0.0025
+    raw: "1 RP per ₹100 on shopping"
+    cap_monthly_inr: null
+
+  "Travel":
+    earn_rate: 0.0025
+    raw: "1 RP per ₹100 on travel"
+    cap_monthly_inr: null
+
+  "Entertainment":
+    earn_rate: 0.0025
+    raw: "1 RP per ₹100 on entertainment"
+    cap_monthly_inr: null
+
+  "Transport":
+    earn_rate: 0.0025
+    raw: "1 RP per ₹100"
+    cap_monthly_inr: null
+
+  "Health":
+    earn_rate: 0.0025
+    raw: "1 RP per ₹100"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.0025
+    raw: "1 RP per ₹100 on all other spends"
+    cap_monthly_inr: null
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+  - "Insurance"
+
+tags: ['cashback', 'dining', 'groceries']
+
+benefits:
+  domestic_lounge_per_year: 4
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+notes: >
+  Entry-level ICICI card. 2 RP/₹100 on dining, grocery, and utility categories.
+  Effective earn rate is low (0.25-0.5%). Value primarily comes from 1 free domestic
+  lounge access per quarter for occasional travelers. Fee waived at ₹1.5L annual spend.
+  Better alternatives exist (Axis Ace, SBI Cashback) for cashback optimization.
+
+last_verified: "2026-05-01"
+source_url: "https://www.icicibank.com/personal-banking/cards/consumer-credit-card/coral-credit-card"

@@ -1,0 +1,76 @@
+id: federal_scapia
+issuer: Federal Bank
+name: "Scapia Federal Bank Credit Card"
+network: Visa
+annual_fee: 0
+joining_fee: 0
+reward_currency: coins
+reward_unit_value: 0.2
+
+categories:
+  "Travel":
+    earn_rate: 0.02
+    raw: "10% Scapia coins (2%); 20% (4%) only if booked in the Scapia app"
+    cap_monthly_inr: null
+
+  "Food & Dining":
+    earn_rate: 0.02
+    raw: "10% Scapia coins (5 coins = ₹1, so 2%)"
+    cap_monthly_inr: null
+
+  "Shopping":
+    earn_rate: 0.02
+    raw: "10% Scapia coins (5 coins = ₹1, so 2%)"
+    cap_monthly_inr: null
+
+  "Transport":
+    earn_rate: 0.02
+    raw: "10% Scapia coins (5 coins = ₹1, so 2%)"
+    cap_monthly_inr: null
+
+  "Groceries":
+    earn_rate: 0.02
+    raw: "10% Scapia coins (5 coins = ₹1, so 2%)"
+    cap_monthly_inr: null
+
+  "Entertainment":
+    earn_rate: 0.02
+    raw: "10% Scapia coins (5 coins = ₹1, so 2%)"
+    cap_monthly_inr: null
+
+  "Utilities":
+    earn_rate: 0.02
+    raw: "10% Scapia coins (5 coins = ₹1, so 2%)"
+    cap_monthly_inr: null
+
+  "Health":
+    earn_rate: 0.02
+    raw: "10% Scapia coins (5 coins = ₹1, so 2%)"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.02
+    raw: "10% Scapia coins (5 coins = ₹1, so 2%)"
+    cap_monthly_inr: null
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+  - "Education"
+
+tags: ['travel', 'lounge', 'free']
+
+benefits:
+  domestic_lounge_per_year: 4
+  international_lounge_per_year: 12
+  fuel_surcharge_waiver: false
+  zero_forex_markup: true
+
+notes: >
+  LIFETIME FREE card with exceptional international lounge access (3 visits per quarter
+  via Priority Pass). Zero forex markup — excellent for international travel. Five Scapia
+  coins are worth ₹1, and are spent on travel in the Scapia app. Best for frequent international travelers
+  who book via the Scapia app.
+
+last_verified: "2026-12-23"
+source_url: "https://www.scapia.cards/product/blog/scapia-coins"

@@ -1,0 +1,94 @@
+id: hdfc_swiggy
+issuer: HDFC Bank
+name: "Swiggy HDFC Bank Credit Card"
+network: Visa
+annual_fee: 500
+joining_fee: 500
+reward_currency: cashback
+reward_unit_value: 1.0
+
+fee_waiver:
+  type: spend_threshold
+  annual_spend: 200000
+
+categories:
+  "Food & Dining":
+    earn_rate: 0.05
+    raw: "5% cashback on food delivery"
+    cap_monthly_inr: 500
+    merchant_overrides:
+      swiggy:
+        earn_rate: 0.10
+        raw: "10% cashback on Swiggy orders"
+        cap_monthly_spend_inr: 15000
+
+  "Groceries":
+    earn_rate: 0.10
+    raw: "10% cashback on Swiggy Instamart"
+    cap_monthly_inr: 1500
+    merchant_overrides:
+      instamart:
+        earn_rate: 0.10
+        raw: "10% cashback on Swiggy Instamart"
+        cap_monthly_spend_inr: 15000
+
+  "Shopping":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  "Transport":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  "Entertainment":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  "Utilities":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  "Health":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  "Travel":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  "Subscriptions":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.01
+    raw: "1% cashback on all other spends"
+    cap_monthly_inr: null
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+  - "Insurance"
+
+tags: ['cashback', 'food', 'dining']
+
+benefits:
+  domestic_lounge_per_year: 0
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+notes: >
+  Best for heavy Swiggy users. 10% cashback cap of ₹1500/month is hit at ₹15K/month
+  Swiggy spend. Also covers Swiggy Instamart grocery orders at 10%. Annual fee waived
+  if total annual spend exceeds ₹2L.
+
+last_verified: "2026-05-01"
+source_url: "https://www.hdfcbank.com/personal/pay/cards/credit-cards/swiggy-credit-card"

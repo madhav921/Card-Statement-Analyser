@@ -1,0 +1,80 @@
+id: amex_platinum_travel
+issuer: American Express
+name: "American Express Platinum Travel Credit Card"
+network: Amex
+annual_fee: 5000
+joining_fee: 3500
+reward_currency: points
+reward_unit_value: 0.50
+
+categories:
+  "Travel":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50 on travel (1% effective at ₹0.50/MR)"
+    cap_monthly_inr: null
+
+  "Food & Dining":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50"
+    cap_monthly_inr: null
+
+  "Shopping":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50"
+    cap_monthly_inr: null
+
+  "Groceries":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50"
+    cap_monthly_inr: null
+
+  "Entertainment":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50"
+    cap_monthly_inr: null
+
+  "Transport":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50"
+    cap_monthly_inr: null
+
+  "Utilities":
+    earn_rate: 0.01
+    raw: "2 MR per ₹50"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.01
+    raw: "2 MR per ₹50 on all spends"
+    cap_monthly_inr: null
+
+milestones:
+  - spend_threshold_inr: 190000
+    period_months: 12
+    bonus_value_inr: 7700
+    description: "Indigo/IndiGo voucher worth ₹7,700 at ₹1.9L annual spend"
+  - spend_threshold_inr: 400000
+    period_months: 12
+    bonus_value_inr: 11800
+    description: "IndiGo voucher worth ~₹11,800 at ₹4L annual spend + Taj/Marriott vouchers"
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+
+tags: ['travel', 'milestone']
+
+benefits:
+  domestic_lounge_per_year: 4
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: false
+  zero_forex_markup: false
+
+notes: >
+  High-fee travel card. Value primarily comes from ₹7,700 IndiGo e-voucher at ₹1.9L
+  annual spend (effectively 4% on ₹1.9L = ₹7,700 — strong ROI if you use IndiGo).
+  Annual fee of ₹5,000 makes it net-negative unless you hit the ₹1.9L milestone.
+  Best for frequent IndiGo flyers who spend ₹1.9L+ annually.
+
+last_verified: "2026-05-01"
+source_url: "https://www.americanexpress.com/in/credit-cards/platinum-travel-credit-card/"

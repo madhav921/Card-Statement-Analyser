@@ -1,0 +1,79 @@
+name: security
+
+# Continuous security checks (all free / open source):
+#   SAST: CodeQL (python, javascript) + Semgrep OSS rules
+#   SCA:  pip-audit (PyPI advisories / OSV) on the installed dependencies
+#   Secrets: gitleaks over the full git history
+#   Trivy: filesystem scan
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    # Code scanning is not available to private repositories on the free plan.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    permissions: {contents: read, security-events: write}
+    strategy:
+      matrix: {language: [python, javascript-typescript]}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: github/codeql-action/init@945b7d9e1ef2ede408e4a42d45f0579c33fc53ec # v3
+        with: {languages: "${{ matrix.language }}", queries: security-extended}
+      - uses: github/codeql-action/analyze@945b7d9e1ef2ede408e4a42d45f0579c33fc53ec # v3
+
+  semgrep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: {python-version: "3.13"}
+      - run: pip install "semgrep==1.150.0"
+      - name: Semgrep (registry rules, blocking on ERROR severity)
+        run: >
+          semgrep scan --metrics=off --error --severity ERROR
+          --config p/python --config p/owasp-top-ten --config p/secrets --config p/javascript
+          --exclude-rule python.lang.maintainability.useless-inner-function.useless-inner-function
+          --exclude-rule python.lang.security.audit.dangerous-subprocess-use-audit.dangerous-subprocess-use-audit
+          src
+
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: {python-version: "3.13"}
+      - run: pip install pip-audit
+      # CVE-2026-137940 (Pillow): crash in ImageMath, which nothing here calls. No fixed
+      # release yet; drop the ignore once there is one.
+      - run: |
+          python -m venv /tmp/full && /tmp/full/bin/pip install -q .
+          pip-audit --path "$(/tmp/full/bin/python -c 'import site;print(site.getsitepackages()[0])')" --ignore-vuln CVE-2026-137940
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {fetch-depth: 0}
+      - uses: gitleaks/gitleaks-action@dcedce43c6f43de0b836d1fe38946645c9c638dc # v2
+        env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}
+
+  trivy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Trivy (misconfig + vulns + secrets in repo)
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          scan-type: fs
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          skip-dirs: tests

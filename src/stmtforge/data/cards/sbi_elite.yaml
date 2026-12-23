@@ -1,0 +1,86 @@
+id: sbi_elite
+issuer: SBI Card
+name: "SBI Card ELITE"
+network: Visa
+annual_fee: 4999
+joining_fee: 4999
+reward_currency: points
+reward_unit_value: 0.25
+
+categories:
+  "Food & Dining":
+    earn_rate: 0.0125
+    raw: "5X RP on dining (5 RP per ₹100 × ₹0.25 = 1.25%)"
+    cap_monthly_inr: null
+
+  "Groceries":
+    earn_rate: 0.0125
+    raw: "5X RP on departmental stores & grocery"
+    cap_monthly_inr: null
+
+  "Entertainment":
+    earn_rate: 0.005
+    raw: "2X RP on entertainment"
+    cap_monthly_inr: null
+
+  "Shopping":
+    earn_rate: 0.0025
+    raw: "1X RP on shopping"
+    cap_monthly_inr: null
+
+  "Travel":
+    earn_rate: 0.0025
+    raw: "1X RP on travel"
+    cap_monthly_inr: null
+
+  "Utilities":
+    earn_rate: 0.0025
+    raw: "1X RP on utilities"
+    cap_monthly_inr: null
+
+  "Transport":
+    earn_rate: 0.0025
+    raw: "1X RP on transport"
+    cap_monthly_inr: null
+
+  "Health":
+    earn_rate: 0.0025
+    raw: "1X RP on health"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.0025
+    raw: "1X RP on all other spends"
+    cap_monthly_inr: null
+
+milestones:
+  - spend_threshold_inr: 350000
+    period_months: 12
+    bonus_value_inr: 1500
+    description: "₹1500 e-voucher (Pizza Hut/Pantaloons/Yatra) at ₹3.5L annual spend"
+  - spend_threshold_inr: 700000
+    period_months: 12
+    bonus_value_inr: 5000
+    description: "₹5000 e-voucher at ₹7L annual spend"
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+  - "Insurance"
+
+tags: ['cashback', 'lounge', 'premium']
+
+benefits:
+  domestic_lounge_per_year: 8
+  international_lounge_per_year: 6
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+notes: >
+  Premium card with strong lounge access (2 domestic/quarter + 6 international/year).
+  The ₹4999 annual fee is not waivable and is high relative to the earn rate.
+  Best for high spenders (₹5L+ annual) who value travel benefits and dining rewards.
+  Movie discount on BookMyShow (up to ₹250 off, 2x per month).
+
+last_verified: "2026-05-01"
+source_url: "https://www.sbicard.com/en/personal/credit-cards/travel/sbi-card-elite.page"

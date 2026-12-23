@@ -1,0 +1,52 @@
+# ============================================================
+# Reward Point / Coin Valuations
+# ============================================================
+# 1 reward unit of bank X = ₹Y when redeemed for statement credit
+# (or best typical redemption value if statement credit unavailable)
+#
+# These values are used by the engine to convert points → ₹ for
+# fair comparison across cards.
+#
+# Cashback cards always have value 1.0 (not listed here).
+# ============================================================
+
+# HDFC Reward Points
+hdfc_general_rp: 0.25        # 1 RP = ₹0.25 (statement/gift vouchers)
+hdfc_regalia_rp: 0.35        # Regalia RP slightly more (travel catalogue)
+hdfc_infinia_rp: 1.00        # Infinia RP → 1:1 on SmartBuy/travel (premium)
+
+# SBI Reward Points
+sbi_general_rp: 0.25         # 1 RP = ₹0.25
+
+# Axis Bank EDGE Reward Points
+axis_edge_rp: 0.20           # 1 EDGE RP = ₹0.20 (statement credit)
+axis_edge_miles: 1.50        # 1 EDGE Mile = ₹1.50 (travel redemption)
+
+# ICICI Reward Points
+icici_general_rp: 0.25       # 1 RP = ₹0.25
+
+# IDFC First Reward Points
+idfc_first_rp: 0.25          # 1 RP = ₹0.25
+
+# Kotak Reward Points
+kotak_general_rp: 0.25       # 1 RP = ₹0.25
+
+# Amex Membership Rewards Points
+# Amex MR is highly variable depending on redemption path
+amex_mr_statement: 0.25      # ₹0.25/point for statement credit (worst)
+amex_mr_vouchers: 0.50       # ₹0.50/point for Gold Collection / Taj / Amazon
+amex_mr_airline: 0.75        # ~₹0.75/point when transferred to airline miles
+# Engine uses amex_mr_vouchers as default (realistic achievable value)
+amex_mr_default: 0.50
+
+# NeuCoin (HDFC Tata Neu)
+hdfc_neucoins: 1.00          # 1 NeuCoin = ₹1 on Tata apps/brands
+
+# Scapia Coins (Federal Bank Scapia)
+scapia_coins: 1.00           # 1 Scapia coin = ₹1 for travel on Scapia app
+
+# Kiwi Coins (Yes Bank KIWI)
+kiwi_coins: 1.00             # 1 coin = ₹1 (UPI cashback equivalent)
+
+# CSB Edge / Jupiter (cashback model)
+csb_edge_cashback: 1.00      # Direct cashback = ₹1

@@ -1,0 +1,89 @@
+id: hdfc_moneyback_plus
+issuer: HDFC Bank
+name: "HDFC Bank MoneyBack+ Credit Card"
+network: Visa
+annual_fee: 500
+joining_fee: 500
+reward_currency: cashback
+reward_unit_value: 1.0
+
+fee_waiver:
+  type: spend_threshold
+  annual_spend: 50000
+
+categories:
+  "Shopping":
+    earn_rate: 0.01333
+    raw: "2 Cashpoints per ₹150 online = 0.33% × 4× multiplier for Amazon/Flipkart"
+    cap_monthly_inr: null
+    merchant_overrides:
+      amazon:
+        earn_rate: 0.01333
+        raw: "2 Cashpoints per ₹150 = ~1.33%"
+        cap_monthly_spend_inr: null
+      flipkart:
+        earn_rate: 0.01333
+        raw: "2 Cashpoints per ₹150 = ~1.33%"
+        cap_monthly_spend_inr: null
+
+  "Food & Dining":
+    earn_rate: 0.01333
+    raw: "2 Cashpoints per ₹150 on online"
+    cap_monthly_inr: null
+
+  "Groceries":
+    earn_rate: 0.01333
+    raw: "2 Cashpoints per ₹150"
+    cap_monthly_inr: null
+
+  "Entertainment":
+    earn_rate: 0.01333
+    raw: "2 Cashpoints per ₹150"
+    cap_monthly_inr: null
+
+  "Utilities":
+    earn_rate: 0.00667
+    raw: "1 Cashpoint per ₹150 on offline/utility"
+    cap_monthly_inr: null
+
+  "Transport":
+    earn_rate: 0.00667
+    raw: "1 Cashpoint per ₹150"
+    cap_monthly_inr: null
+
+  "Health":
+    earn_rate: 0.00667
+    raw: "1 Cashpoint per ₹150"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.00667
+    raw: "1 Cashpoint per ₹150 (1 Cashpoint = ₹1 for statement credit)"
+    cap_monthly_inr: null
+
+milestones:
+  - spend_threshold_inr: 50000
+    period_months: 3
+    bonus_value_inr: 500
+    description: "500 bonus Cashpoints (₹500) on spending ₹50K in 90 days"
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+
+tags: ['cashback', 'online']
+
+benefits:
+  domestic_lounge_per_year: 0
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+notes: >
+  Entry-level HDFC card. Cashpoints are redeemable as statement credit (1 Cashpoint = ₹1).
+  2 Cashpoints per ₹150 on online = 1.33% effective rate. Low annual fee waived at ₹50K
+  spend (very achievable). Better than basic HDFC cards but outperformed by Axis Ace
+  for pure cashback optimization.
+
+last_verified: "2026-05-01"
+source_url: "https://www.hdfcbank.com/personal/pay/cards/credit-cards/moneyback-plus-credit-card"

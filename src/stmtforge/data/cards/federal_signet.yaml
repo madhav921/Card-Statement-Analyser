@@ -1,0 +1,75 @@
+id: federal_signet
+name: Federal Bank Signet Credit Card
+issuer: Federal Bank
+network: Visa
+annual_fee: 499
+joining_fee: 499
+
+fee_waiver:
+  type: spend_threshold
+  annual_spend: 200000   # Waived on ₹2L annual spend
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+  - "Insurance"
+
+tags: ['cashback', 'online', 'food', 'groceries']
+
+categories:
+  "Food & Dining":
+    earn_rate: 0.05
+    cap_monthly_inr: 500
+    raw: "5% cashback on online food orders"
+    notes: "Includes Swiggy, Zomato, IRCTC food"
+  "Groceries":
+    earn_rate: 0.05
+    cap_monthly_inr: 500
+    raw: "5% cashback on online grocery stores"
+    notes: "Includes BigBasket, Blinkit, Zepto"
+  "Shopping":
+    earn_rate: 0.015
+    cap_monthly_inr: 300
+    raw: "1.5% cashback on online shopping"
+  "Entertainment":
+    earn_rate: 0.015
+    cap_monthly_inr: 200
+    raw: "1.5% cashback on OTT & entertainment"
+  "Travel":
+    earn_rate: 0.01
+    raw: "1% cashback on travel spends"
+  "Utilities":
+    earn_rate: 0.01
+    raw: "1% cashback on utility bills"
+  "Others":
+    earn_rate: 0.005
+    raw: "0.5% cashback on all other spends"
+
+reward_currency: cashback
+reward_unit_value: 1.00   # 1 cashback point = ₹1
+
+benefits:
+  domestic_lounge_per_year: 0
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+benefit_notes: >
+  Cashback credited to card account monthly. No minimum redemption amount.
+  Fuel surcharge waiver applicable at fuel stations.
+
+milestones:
+  - description: "Annual fee reversal on first milestone"
+    spend_threshold_inr: 200000
+    period_months: 12
+    bonus_value_inr: 499
+    notes: "Annual fee fully reversed on ₹2L spend"
+
+notes: >
+  Federal Bank Signet targets online shoppers and food delivery users. 5%
+  cashback on food and grocery (capped ₹500/month each category). Low
+  base fee of ₹499 waived on ₹2L spend. RuPay variant available with UPI
+  credit line support on select devices.
+
+last_verified: "2026-05-24"
+source_url: "https://www.federalbank.co.in/signet-credit-card"

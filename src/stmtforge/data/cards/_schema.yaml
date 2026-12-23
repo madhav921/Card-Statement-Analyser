@@ -1,0 +1,73 @@
+# ============================================================
+# StmtForge Card Benefits Database — Canonical Schema
+# ============================================================
+#
+# Every card YAML in this directory must follow this structure.
+# Run `python scripts/suggest.py --validate-cards` to check all files.
+#
+# KEY RULE: earn_rate is the effective ₹ return per ₹ spent.
+#   cashback 5% → earn_rate: 0.05
+#   2 RP per ₹100 spend, 1 RP = ₹0.25 → earn_rate: 0.005
+#   10 RP per ₹100 spend, 1 RP = ₹0.25 → earn_rate: 0.025
+#
+# cap_monthly_inr: maximum ₹ this category earns per month.
+#   null = no cap. e.g. 500 means you earn at most ₹500/month here.
+#
+# Category keys MUST exactly match config.yaml → categories keys:
+#   "Food & Dining", "Transport", "Shopping", "Entertainment",
+#   "Groceries", "Utilities", "Health", "Insurance", "Education",
+#   "EMI & Loans", "Travel", "Payments & Transfers", "Subscriptions"
+#   Use "Others" for the catch-all.
+#
+# merchant_overrides: keyword → earn_rate for specific merchants.
+#   Matched case-insensitively against transaction description.
+#   A matching merchant override takes priority over the category rate.
+#   Also include cap_monthly_inr_override if the merchant has a separate cap.
+#
+# ============================================================
+#
+# SCHEMA (reference — not a runnable file):
+#
+# id: string                      # unique snake_case identifier
+# issuer: string                  # Bank name
+# name: string                    # Full official card name
+# network: string                 # Visa | Mastercard | RuPay | Amex | Diners
+# annual_fee: integer             # ₹ annual fee (0 for lifetime-free cards)
+# joining_fee: integer            # ₹ one-time joining fee
+# reward_currency: string         # cashback | points | miles | neucoins | coins
+# reward_unit_value: float        # 1 reward unit = ₹X (1.0 for cashback cards)
+#
+# fee_waiver:                     # optional block; omit if no waiver exists
+#   type: spend_threshold
+#   annual_spend: integer         # ₹ annual spend to get the fee waived
+#
+# categories:                     # earn rates per spend category
+#   "Food & Dining":
+#     earn_rate: float            # ₹ per ₹ spent (see formula above)
+#     raw: string                 # human-readable e.g. "5% cashback"
+#     cap_monthly_inr: float|null # max ₹ earned here per month
+#     merchant_overrides:         # optional merchant-specific rates
+#       swiggy:
+#         earn_rate: float
+#         raw: string
+#         cap_monthly_spend_inr: float|null  # max ₹ SPEND eligible for this rate
+#   Others:
+#     earn_rate: float            # must always be present
+#     raw: string
+#     cap_monthly_inr: float|null
+#
+# milestones:                     # optional list
+#   - spend_threshold_inr: integer  # ₹ cumulative spend to unlock
+#     period_months: integer        # rolling period (12 = annual)
+#     bonus_value_inr: float        # ₹ equivalent bonus reward
+#     description: string
+#
+# benefits:
+#   domestic_lounge_per_year: integer
+#   international_lounge_per_year: integer
+#   fuel_surcharge_waiver: boolean
+#   zero_forex_markup: boolean
+#
+# notes: string                   # important caveats for users
+# last_verified: "YYYY-MM-DD"
+# source_url: string

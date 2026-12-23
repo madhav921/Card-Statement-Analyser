@@ -1,0 +1,60 @@
+id: idfc_first_classic
+name: IDFC First Classic Credit Card
+issuer: IDFC First Bank
+network: Visa
+annual_fee: 0
+joining_fee: 0
+
+excluded_categories:
+  - "EMI & Loans"
+  - "Insurance"
+
+tags: ['cashback', 'online', 'free']
+
+categories:
+  "Food & Dining":
+    earn_rate: 0.015      # 3X rewards; 1 RP per ₹150 base × 3 = 3 RP → ~1.5% effective
+    raw: "3X reward points on dining"
+  "Shopping":
+    earn_rate: 0.015
+    raw: "3X reward points on online shopping"
+  "Groceries":
+    earn_rate: 0.015
+    raw: "3X reward points on groceries"
+  "Subscriptions":
+    earn_rate: 0.015
+    raw: "3X reward points on OTT & subscriptions"
+  "Entertainment":
+    earn_rate: 0.015
+    raw: "3X reward points on entertainment"
+  "Travel":
+    earn_rate: 0.015
+    raw: "3X reward points on travel"
+  "Utilities":
+    earn_rate: 0.005      # 1X on offline / utilities
+    raw: "1X reward points on utilities"
+  "Others":
+    earn_rate: 0.005
+    raw: "1X reward points on offline spends"
+
+reward_currency: points
+reward_unit_value: 0.50   # 1 RP = ₹0.50 for statement credit
+
+benefits:
+  domestic_lounge_per_year: 4
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+benefit_notes: >
+  4 complimentary domestic lounge visits per year. ₹500 welcome voucher on first
+  transaction within 30 days. Late payment fees capped at ₹100/month.
+
+notes: >
+  IDFC First Classic is lifetime free with no annual fee ever. Offers 3X on
+  online spends and 1X on offline. No minimum redemption amount. Rewards
+  expire if unused for 24 months. Late payment fees capped at ₹100 per month.
+  Good starter card for salaried individuals.
+
+last_verified: "2026-05-24"
+source_url: "https://www.idfcfirstbank.com/credit-card/classic"

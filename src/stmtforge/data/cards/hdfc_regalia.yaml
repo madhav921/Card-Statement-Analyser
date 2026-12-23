@@ -1,0 +1,96 @@
+id: hdfc_regalia
+issuer: HDFC Bank
+name: "HDFC Bank Regalia Credit Card"
+network: Visa
+annual_fee: 2500
+joining_fee: 2500
+reward_currency: points
+reward_unit_value: 0.35
+
+fee_waiver:
+  type: spend_threshold
+  annual_spend: 300000
+
+categories:
+  "Travel":
+    earn_rate: 0.00933
+    raw: "4 RP per ₹150 = ₹0.35/RP → 0.933% effective"
+    cap_monthly_inr: null
+
+  "Food & Dining":
+    earn_rate: 0.00933
+    raw: "4 RP per ₹150"
+    cap_monthly_inr: null
+
+  "Shopping":
+    earn_rate: 0.00933
+    raw: "4 RP per ₹150"
+    cap_monthly_inr: null
+
+  "Entertainment":
+    earn_rate: 0.00933
+    raw: "4 RP per ₹150"
+    cap_monthly_inr: null
+
+  "Groceries":
+    earn_rate: 0.00933
+    raw: "4 RP per ₹150"
+    cap_monthly_inr: null
+
+  "Utilities":
+    earn_rate: 0.00933
+    raw: "4 RP per ₹150"
+    cap_monthly_inr: null
+
+  "Health":
+    earn_rate: 0.00933
+    raw: "4 RP per ₹150"
+    cap_monthly_inr: null
+
+  "Transport":
+    earn_rate: 0.00933
+    raw: "4 RP per ₹150"
+    cap_monthly_inr: null
+
+  "Subscriptions":
+    earn_rate: 0.00933
+    raw: "4 RP per ₹150"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.00933
+    raw: "4 RP per ₹150 on all spends"
+    cap_monthly_inr: null
+
+milestones:
+  - spend_threshold_inr: 500000
+    period_months: 12
+    bonus_value_inr: 3500
+    description: "10,000 bonus RP (₹3500 value) on annual spend of ₹5L"
+  - spend_threshold_inr: 800000
+    period_months: 12
+    bonus_value_inr: 8750
+    description: "25,000 bonus RP (₹8750 value) on annual spend of ₹8L"
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+  - "Insurance"
+
+tags: ['travel', 'lounge', 'premium']
+
+benefits:
+  domestic_lounge_per_year: 6
+  international_lounge_per_year: 6
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+notes: >
+  Regalia is a premium card best for high spenders. Earn rate of ~0.93% is below
+  cashback cards but the lounge access (6 domestic + 6 international/year) and
+  milestone bonuses make it valuable for travelers spending ₹5L+ annually.
+  RP value of ₹0.35 used here reflects typical Gift Voucher/Regalia redemption.
+  Points transferred to airline miles can yield higher value.
+
+last_verified: "2026-05-01"
+source_url: "https://www.hdfcbank.com/personal/pay/cards/credit-cards/regalia-credit-card"

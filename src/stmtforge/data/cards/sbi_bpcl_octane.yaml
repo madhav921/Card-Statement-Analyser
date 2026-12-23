@@ -1,0 +1,83 @@
+id: sbi_bpcl_octane
+issuer: SBI Card
+name: "SBI Card BPCL Octane"
+network: Visa
+annual_fee: 1499
+joining_fee: 1499
+reward_currency: cashback
+reward_unit_value: 1.0
+
+fee_waiver:
+  type: spend_threshold
+  annual_spend: 200000
+
+categories:
+  "Transport":
+    earn_rate: 0.075
+    raw: "7.5% value back on BPCL fuel (25 reward points per ₹100 = 7.5% at BPCL)"
+    cap_monthly_inr: 2400
+    merchant_overrides:
+      bpcl:
+        earn_rate: 0.075
+        raw: "7.5% value back at BPCL petrol pumps"
+        cap_monthly_spend_inr: 32000
+      petrol:
+        earn_rate: 0.075
+        raw: "7.5% at BPCL pumps"
+        cap_monthly_spend_inr: 32000
+      fuel:
+        earn_rate: 0.075
+        raw: "7.5% at BPCL pumps"
+        cap_monthly_spend_inr: 32000
+
+  "Groceries":
+    earn_rate: 0.0125
+    raw: "5X RP on grocery (5 RP per ₹100 × ₹0.25 = 1.25%)"
+    cap_monthly_inr: null
+
+  "Food & Dining":
+    earn_rate: 0.0125
+    raw: "5X RP on dining"
+    cap_monthly_inr: null
+
+  "Entertainment":
+    earn_rate: 0.0125
+    raw: "5X RP on movies"
+    cap_monthly_inr: null
+
+  "Shopping":
+    earn_rate: 0.0025
+    raw: "1X RP on other shopping"
+    cap_monthly_inr: null
+
+  "Utilities":
+    earn_rate: 0.0025
+    raw: "1X RP on utilities"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.0025
+    raw: "1X RP on all other spends"
+    cap_monthly_inr: null
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+  - "Insurance"
+
+tags: ['cashback', 'fuel']
+
+benefits:
+  domestic_lounge_per_year: 4
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+notes: >
+  The best fuel card in India for BPCL petrol pump users. 7.5% effective value back
+  at BPCL is unmatched. Monthly fuel cap of ₹2,400 is hit at ~₹32K BPCL fuel spend.
+  Only justifiable if you fill fuel at BPCL pumps regularly (monthly fuel spend > ₹5K).
+  Not useful if you use HPCL, HP, or Indian Oil pumps.
+
+last_verified: "2026-05-01"
+source_url: "https://www.sbicard.com/en/personal/credit-cards/fuel/bpcl-sbi-card-octane.page"

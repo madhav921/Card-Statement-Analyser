@@ -1,0 +1,70 @@
+id: axis_miles_and_more
+name: Axis Bank Miles & More World Credit Card
+issuer: Axis Bank
+network: Visa
+annual_fee: 4500
+joining_fee: 4500
+
+fee_waiver:
+  type: spend_threshold
+  annual_spend: 300000   # Waived on ₹3L annual spend
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+  - "Insurance"
+
+tags: ['travel', 'miles', 'lounge']
+
+categories:
+  "Travel":
+    earn_rate: 0.02       # 2 award miles per ₹100 — Lufthansa/Star Alliance mile ~₹1
+    raw: "2 award miles per ₹100 on travel"
+  "Food & Dining":
+    earn_rate: 0.01
+    raw: "1 award mile per ₹100 on dining"
+  "Shopping":
+    earn_rate: 0.01
+    raw: "1 award mile per ₹100 on shopping"
+  "Entertainment":
+    earn_rate: 0.01
+    raw: "1 award mile per ₹100 on entertainment"
+  "Groceries":
+    earn_rate: 0.01
+    raw: "1 award mile per ₹100 on groceries"
+  "Utilities":
+    earn_rate: 0.01
+    raw: "1 award mile per ₹100 on utilities"
+  "Others":
+    earn_rate: 0.01
+    raw: "1 award mile per ₹100 on all other spends"
+
+reward_currency: miles
+reward_unit_value: 1.00   # 1 award mile ≈ ₹1 average redemption on LH flights
+
+benefits:
+  domestic_lounge_per_year: 8
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: false
+  zero_forex_markup: false
+
+benefit_notes: >
+  2 domestic lounge visits per quarter via Visa Lounge programme. Miles credited
+  to Lufthansa Miles & More account. Star Alliance partner redemptions possible.
+  10,000 welcome award miles on joining.
+
+milestones:
+  - description: "Annual spend milestone — bonus miles"
+    spend_threshold_inr: 400000
+    period_months: 12
+    bonus_value_inr: 2500
+    notes: "2,500 bonus miles on ₹4L annual spend"
+
+notes: >
+  Best suited for frequent flyers on Lufthansa or Star Alliance partners. Miles
+  credited to Lufthansa Miles & More account; minimum 15,000 miles for a
+  short-haul redemption. Annual fee waived on ₹3L spend. Welcome miles of
+  10,000 worth ~₹10,000 at premium redemption (but ₹1 per mile is conservative).
+
+last_verified: "2026-05-24"
+source_url: "https://www.axisbank.com/retail/cards/credit-card/axis-bank-miles-more-world-credit-card"

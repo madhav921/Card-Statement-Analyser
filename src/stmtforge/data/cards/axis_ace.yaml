@@ -1,0 +1,109 @@
+id: axis_ace
+issuer: Axis Bank
+name: "Axis Bank ACE Credit Card"
+network: Visa
+annual_fee: 499
+joining_fee: 499
+reward_currency: cashback
+reward_unit_value: 1.0
+
+fee_waiver:
+  type: spend_threshold
+  annual_spend: 200000
+
+categories:
+  "Utilities":
+    earn_rate: 0.01
+    raw: "1% cashback on utility bills (5% only via Google Pay)"
+    cap_monthly_inr: null
+    merchant_overrides:
+      googlepay:
+        earn_rate: 0.05
+        raw: "5% cashback on utility bills paid via Google Pay"
+        cap_monthly_inr: 500
+
+  "Food & Dining":
+    earn_rate: 0.04
+    raw: "4% cashback on Swiggy, Zomato, Ola"
+    cap_monthly_inr: null
+    merchant_overrides:
+      swiggy:
+        earn_rate: 0.04
+        raw: "4% cashback on Swiggy"
+        cap_monthly_spend_inr: null
+      zomato:
+        earn_rate: 0.04
+        raw: "4% cashback on Zomato"
+        cap_monthly_spend_inr: null
+
+  "Transport":
+    earn_rate: 0.04
+    raw: "4% cashback on Ola"
+    cap_monthly_inr: null
+    merchant_overrides:
+      ola:
+        earn_rate: 0.04
+        raw: "4% cashback on Ola"
+        cap_monthly_spend_inr: null
+
+  "Shopping":
+    earn_rate: 0.02
+    raw: "2% cashback on all other online transactions"
+    cap_monthly_inr: 500
+
+  "Groceries":
+    earn_rate: 0.02
+    raw: "2% cashback on online grocery"
+    cap_monthly_inr: 500
+
+  "Entertainment":
+    earn_rate: 0.02
+    raw: "2% cashback on online entertainment"
+    cap_monthly_inr: 500
+
+  "Travel":
+    earn_rate: 0.02
+    raw: "2% cashback on online travel"
+    cap_monthly_inr: 500
+
+  "Subscriptions":
+    earn_rate: 0.02
+    raw: "2% cashback on online subscriptions"
+    cap_monthly_inr: 500
+
+  "Health":
+    earn_rate: 0.01
+    raw: "1% cashback on offline"
+    cap_monthly_inr: null
+
+  "Insurance":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.01
+    raw: "1% cashback on offline and unclassified transactions"
+    cap_monthly_inr: null
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+
+tags: ['cashback', 'utilities', 'online']
+
+benefits:
+  domestic_lounge_per_year: 4
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+notes: >
+  Excellent all-round cashback card. 2% on all online is capped at ₹500/month
+  (hit at ₹25K online spend). The 5% on utility bill payments via Google Pay is
+  its standout benefit but also capped at ₹500/month. Best for moderate online
+  spenders and those who pay utility bills digitally. Pairs well with
+  a merchant-specific card (e.g. Swiggy HDFC) to cover partner categories at higher rates.
+
+last_verified: "2026-05-01"
+source_url: "https://www.axisbank.com/retail/cards/credit-card/ace-credit-card"

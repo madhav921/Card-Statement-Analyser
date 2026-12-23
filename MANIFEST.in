@@ -1,0 +1,5 @@
+include LICENSE README.md
+prune tests
+prune deploy
+prune .github
+prune docs

@@ -1,0 +1,72 @@
+[build-system]
+requires = ["setuptools>=77.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stmtforge"
+version = "2.0.0"
+description = "Read an Indian credit card statement on your own computer: spending, totals check and card comparison. Simple web page and MCP server."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [
+    {name = "Madhav"},
+]
+keywords = ["credit-card", "statement-parser", "india", "personal-finance", "mcp", "privacy", "offline", "pdf"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Office/Business :: Financial :: Accounting",
+    "Topic :: Utilities",
+]
+
+dependencies = [
+    "pikepdf>=8.0.0",
+    "pdfplumber>=0.10.0",
+    "pyyaml>=6.0",
+    "mcp>=2.3,<3",
+    "starlette>=0.40",
+    "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+# The MCP server is part of the core install; this keeps "stmtforge[mcp]" working.
+mcp = []
+dev = [
+    "pytest>=8.0.0",
+    "httpx>=0.27",
+    "reportlab>=4.0",
+    "build",
+    "twine",
+]
+
+[project.scripts]
+stmtforge = "stmtforge.cli:main"
+stmtforge-mcp = "stmtforge.mcp.cli:main"
+
+[project.urls]
+Homepage = "https://stmtforge.vercel.app"
+Source = "https://github.com/madhav921/stmtforge"
+Issues = "https://github.com/madhav921/stmtforge/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+stmtforge = [
+    "data/cards/*.yaml",
+    "web/*.html",
+    "web/static/*",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

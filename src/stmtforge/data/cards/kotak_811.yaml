@@ -1,0 +1,65 @@
+id: kotak_811
+name: Kotak 811 Dream Different Credit Card
+issuer: Kotak Mahindra Bank
+network: RuPay
+annual_fee: 0
+joining_fee: 0
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+  - "Insurance"
+
+tags: ['cashback', 'upi', 'free', 'rupay']
+
+categories:
+  "Shopping":
+    earn_rate: 0.02
+    cap_monthly_inr: 200
+    raw: "2% cashback on online shopping"
+  "Food & Dining":
+    earn_rate: 0.02
+    cap_monthly_inr: 200
+    raw: "2% cashback on food & dining"
+  "Groceries":
+    earn_rate: 0.02
+    cap_monthly_inr: 200
+    raw: "2% cashback on groceries"
+  "Entertainment":
+    earn_rate: 0.02
+    cap_monthly_inr: 100
+    raw: "2% cashback on entertainment"
+  "Utilities":
+    earn_rate: 0.01
+    raw: "1% cashback on utility bill payments"
+  "Travel":
+    earn_rate: 0.01
+    raw: "1% cashback on travel"
+  "Others":
+    earn_rate: 0.005
+    raw: "0.5% cashback on other spends"
+
+reward_currency: cashback
+reward_unit_value: 1.00   # Cashback directly to card account
+
+benefits:
+  domestic_lounge_per_year: 0
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+benefit_notes: >
+  Supports UPI payments via RuPay credit on BHIM UPI apps. 1% cashback on UPI
+  up to ₹100/month. ₹100 Amazon voucher on first transaction within 30 days.
+  Fuel surcharge waiver 1% at HPCL pumps (₹500–₹4,000 transactions).
+
+notes: >
+  Kotak 811 Dream Different is a lifetime free RuPay credit card primarily
+  targeting first-time credit card users. Supports UPI credit line — can be
+  linked to Google Pay or PhonePe for tap/UPI payments. Cashback caps are
+  low; best used as a UPI credit card for day-to-day micro-transactions.
+  Requires Kotak 811 savings account or can apply independently with KYC.
+  Fuel surcharge waiver of 1% at HPCL pumps on ₹500–₹4,000 transactions.
+
+last_verified: "2026-05-24"
+source_url: "https://www.kotak.com/en/personal-banking/cards/credit-cards/kotak-811-dream-different-credit-card.html"

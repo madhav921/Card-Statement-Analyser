@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>StmtForge: read a credit card statement on your own computer</title>
+<meta name="description" content="Drop in an Indian credit card statement PDF. See where the money went and which card would earn more. Nothing is saved.">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="head wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="/static/icon.svg#mark"/></svg>StmtForge</a>
+  <nav><a href="#install" class="demo-only hidden">Install</a><a href="#claude">Claude</a><a href="#data">Your data</a></nav>
+</header>
+
+<main class="wrap">
+  <section class="intro" id="intro">
+    <h1>See where your card money goes.</h1>
+    <p class="lead">Drop in a credit card statement PDF. You get your spending by category, a check against the bank's own total, and the cards that would earn more on it.</p>
+  </section>
+
+  <p class="notice demo-only hidden"><span><b>This is a public demo.</b> Try it with the sample. Files you add here are read on the demo server and deleted straight away. For your own statements, <a href="#install">run it on your computer</a>, where they never leave it.</span></p>
+
+  <section class="panel" id="upload">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-describedby="limit">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+      <b>Choose statement PDFs</b><span class="small muted" id="limit">or drop them here</span>
+      <input id="file" type="file" accept="application/pdf" multiple class="hidden">
+    </div>
+    <div class="fields">
+      <div><label for="pw">PDF password</label><input id="pw" type="password" autocomplete="off" placeholder="Only if it is locked"></div>
+      <div><label for="bank">Bank</label><select id="bank"><option value="">Detect automatically</option></select></div>
+      <div><button class="btn" id="sample" type="button">Try the sample</button></div>
+    </div>
+    <ul class="log" id="files" aria-live="polite"></ul>
+  </section>
+
+  <div id="results" class="hidden">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="spending" aria-selected="true">Spending</button>
+      <button role="tab" data-tab="cards" aria-selected="false">Cards</button>
+      <button role="tab" data-tab="transactions" aria-selected="false">Transactions</button>
+      <span class="grow"></span>
+      <button class="btn sm" id="csv" type="button">Download CSV</button>
+      <button class="btn sm danger" id="clear" type="button">Clear</button>
+    </div>
+    <p class="notice hidden" id="off"></p>
+
+    <section data-view="spending" class="view">
+      <div class="kpis" id="kpis"></div>
+      <div class="grid">
+        <div class="panel"><h2>By category</h2><div class="bars" id="cats"></div></div>
+        <div class="panel"><h2>By merchant</h2><div class="bars" id="merchants"></div></div>
+        <div class="panel"><h2>By month</h2><div class="bars" id="months"></div></div>
+        <div class="panel"><h2>What stands out</h2><ul class="plain" id="notes"></ul></div>
+      </div>
+    </section>
+
+    <section data-view="cards" class="view hidden">
+      <div class="panel">
+        <form class="fields" id="rank-form">
+          <div><label for="goal">Looking for</label><select id="goal"><option value="">Best overall value</option><option value="cashback">Cashback</option><option value="travel">Travel</option><option value="lounge">Lounge access</option></select></div>
+          <div><label for="fee">Highest annual fee (₹)</label><input id="fee" inputmode="numeric" placeholder="Any"></div>
+          <div><label for="n">Cards to combine</label><select id="n"><option>1</option><option selected>2</option><option>3</option></select></div>
+          <div><button class="btn primary" type="submit">Compare</button></div>
+        </form>
+      </div>
+      <div class="grid">
+        <div class="panel"><h2>Cards for this spending <span class="badge">Estimate</span></h2><p class="small muted">A starting point. Some card rules may be out of date, so check the bank's page before you apply.</p><div id="thin"></div><div class="recs" id="ranking"></div></div>
+        <div>
+          <div class="panel"><h2>Best combination</h2><div id="combo"></div></div>
+          <div class="panel">
+            <h2>Which card for this purchase?</h2>
+            <form class="fields" id="best-form">
+              <div><label for="merchant">Merchant</label><input id="merchant" placeholder="Swiggy, IndiGo, Amazon"></div>
+              <div><label for="amount">Amount (₹)</label><input id="amount" inputmode="decimal" placeholder="Optional"></div>
+              <div><button class="btn primary" type="submit">Check</button></div>
+            </form>
+            <div id="best"></div>
+            <details><summary>Pick the cards you hold</summary><div class="chips" id="mine"></div></details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section data-view="transactions" class="view hidden">
+      <div class="panel">
+        <label for="search">Search</label><input id="search" type="search" placeholder="Merchant or category">
+        <div class="table"><table><thead><tr><th>Date</th><th>Description</th><th class="wide">Category</th><th class="num">Amount</th></tr></thead><tbody id="rows"></tbody></table></div>
+        <p class="small muted" id="count"></p>
+      </div>
+    </section>
+  </div>
+
+  <section class="how">
+    <div class="demo-only hidden" id="install">
+      <h2>Run it on your computer</h2>
+      <p class="muted">Needs Python 3.11 or newer. Your browser opens this same page, reachable only from your computer.</p>
+      <pre>pip install stmtforge
+stmtforge</pre>
+    </div>
+    <div id="claude">
+      <h2>Ask Claude about your statements</h2>
+      <p class="muted">The install includes an MCP server for Claude, Cursor and similar apps. The PDF is read on your computer. The transactions it finds go to the AI app you ask.</p>
+      <pre>claude mcp add stmtforge -- stmtforge mcp</pre>
+      <p class="small muted">Then: "Read my statement at ~/Downloads/nov.pdf and tell me where the money went."</p>
+    </div>
+    <div id="data">
+      <h2>What happens to your data</h2>
+      <ul class="plain">
+        <li>There is no account, database, cookie or tracker.</li>
+        <li>The PDF is read in a temporary file that is deleted at once. The password is not kept.</li>
+        <li>Results stay in this browser tab. Reload or close it and they are gone.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+<footer class="wrap small muted">Works with SBI Card, and in beta with HDFC, ICICI, Axis, Kotak, Yes, IDFC FIRST, Federal and CSB. Estimates, not financial advice. Not connected with any bank. Free.</footer>
+<script src="/static/app.js" defer></script>
+</body>
+</html>

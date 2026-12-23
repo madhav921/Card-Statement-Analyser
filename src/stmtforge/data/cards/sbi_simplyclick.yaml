@@ -1,0 +1,108 @@
+id: sbi_simplyclick
+issuer: SBI Card
+name: "SBI Card SimplyCLICK"
+network: Visa
+annual_fee: 499
+joining_fee: 499
+reward_currency: points
+reward_unit_value: 0.25
+
+fee_waiver:
+  type: spend_threshold
+  annual_spend: 100000
+
+categories:
+  "Shopping":
+    earn_rate: 0.025
+    raw: "10X RP on Amazon, Cleartrip (10 RP per ₹100 × ₹0.25 = 2.5%)"
+    cap_monthly_inr: null
+    merchant_overrides:
+      amazon:
+        earn_rate: 0.025
+        raw: "10X RP on Amazon"
+        cap_monthly_spend_inr: null
+      flipkart:
+        earn_rate: 0.0125
+        raw: "5X RP on other online shopping"
+        cap_monthly_spend_inr: null
+
+  "Travel":
+    earn_rate: 0.025
+    raw: "10X RP on Cleartrip"
+    cap_monthly_inr: null
+    merchant_overrides:
+      cleartrip:
+        earn_rate: 0.025
+        raw: "10X RP on Cleartrip"
+        cap_monthly_spend_inr: null
+
+  "Food & Dining":
+    earn_rate: 0.0125
+    raw: "5X RP on online food ordering"
+    cap_monthly_inr: null
+
+  "Entertainment":
+    earn_rate: 0.025
+    raw: "10X RP on BookMyShow"
+    cap_monthly_inr: null
+    merchant_overrides:
+      bookmyshow:
+        earn_rate: 0.025
+        raw: "10X RP on BookMyShow"
+        cap_monthly_spend_inr: null
+
+  "Groceries":
+    earn_rate: 0.0125
+    raw: "5X RP on online grocery"
+    cap_monthly_inr: null
+
+  "Utilities":
+    earn_rate: 0.0025
+    raw: "1X RP on utilities"
+    cap_monthly_inr: null
+
+  "Health":
+    earn_rate: 0.0025
+    raw: "1X RP"
+    cap_monthly_inr: null
+
+  "Transport":
+    earn_rate: 0.0025
+    raw: "1X RP"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.0025
+    raw: "1X RP on all other spends (1 RP per ₹100)"
+    cap_monthly_inr: null
+
+milestones:
+  - spend_threshold_inr: 100000
+    period_months: 12
+    bonus_value_inr: 500
+    description: "₹500 Amazon e-Voucher on annual spend of ₹1L"
+  - spend_threshold_inr: 200000
+    period_months: 12
+    bonus_value_inr: 500
+    description: "₹500 Amazon e-Voucher on annual spend of ₹2L"
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+  - "Insurance"
+
+tags: ['cashback', 'online', 'shopping']
+
+benefits:
+  domestic_lounge_per_year: 0
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+notes: >
+  Entry-level online shopping card. 10X partners include Amazon, BookMyShow,
+  Cleartrip, Foodpanda. 5X on all other online transactions. No lounge access.
+  Annual e-vouchers are a nice bonus for moderate spenders.
+
+last_verified: "2026-05-01"
+source_url: "https://www.sbicard.com/en/personal/credit-cards/shopping/sbi-card-simplyclick.page"

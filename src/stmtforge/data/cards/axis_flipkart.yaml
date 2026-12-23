@@ -1,0 +1,111 @@
+id: axis_flipkart
+issuer: Axis Bank
+name: "Flipkart Axis Bank Credit Card"
+network: Visa
+annual_fee: 500
+joining_fee: 500
+reward_currency: cashback
+reward_unit_value: 1.0
+
+fee_waiver:
+  type: spend_threshold
+  annual_spend: 200000
+
+categories:
+  "Shopping":
+    earn_rate: 0.05
+    raw: "5% unlimited cashback on Flipkart"
+    cap_monthly_inr: null
+    merchant_overrides:
+      flipkart:
+        earn_rate: 0.05
+        raw: "5% unlimited cashback on Flipkart"
+        cap_monthly_spend_inr: null
+
+  "Groceries":
+    earn_rate: 0.04
+    raw: "4% cashback on Grofers (Blinkit)"
+    cap_monthly_inr: null
+    merchant_overrides:
+      grofers:
+        earn_rate: 0.04
+        raw: "4% cashback on Grofers (Blinkit)"
+        cap_monthly_spend_inr: null
+      blinkit:
+        earn_rate: 0.04
+        raw: "4% cashback on Blinkit"
+        cap_monthly_spend_inr: null
+
+  "Food & Dining":
+    earn_rate: 0.04
+    raw: "4% cashback on Swiggy, Uber Eats"
+    cap_monthly_inr: null
+    merchant_overrides:
+      swiggy:
+        earn_rate: 0.04
+        raw: "4% cashback on Swiggy"
+        cap_monthly_spend_inr: null
+
+  "Transport":
+    earn_rate: 0.04
+    raw: "4% cashback on Uber"
+    cap_monthly_inr: null
+    merchant_overrides:
+      uber:
+        earn_rate: 0.04
+        raw: "4% cashback on Uber"
+        cap_monthly_spend_inr: null
+
+  "Entertainment":
+    earn_rate: 0.04
+    raw: "4% cashback on PVR, Cleartrip"
+    cap_monthly_inr: null
+    merchant_overrides:
+      pvr:
+        earn_rate: 0.04
+        raw: "4% cashback on PVR"
+        cap_monthly_spend_inr: null
+      cleartrip:
+        earn_rate: 0.04
+        raw: "4% cashback on Cleartrip"
+        cap_monthly_spend_inr: null
+
+  "Travel":
+    earn_rate: 0.04
+    raw: "4% cashback on Cleartrip"
+    cap_monthly_inr: null
+
+  "Utilities":
+    earn_rate: 0.015
+    raw: "1.5% cashback on all other online"
+    cap_monthly_inr: null
+
+  "Health":
+    earn_rate: 0.015
+    raw: "1.5% cashback"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.015
+    raw: "1.5% unlimited cashback on all other spends"
+    cap_monthly_inr: null
+
+excluded_categories:
+  - "Payments & Transfers"
+  - "EMI & Loans"
+
+tags: ['cashback', 'shopping', 'online']
+
+benefits:
+  domestic_lounge_per_year: 4
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+notes: >
+  Best card for Flipkart shoppers — 5% unlimited cashback on Flipkart with no cap.
+  Strong 4% on preferred partners (Swiggy, Uber, PVR, Cleartrip). Good base 1.5%
+  on everything else. Annual fee easily justified for moderate Flipkart usage.
+
+last_verified: "2026-05-01"
+source_url: "https://www.axisbank.com/retail/cards/credit-card/flipkart-axis-bank-credit-card"

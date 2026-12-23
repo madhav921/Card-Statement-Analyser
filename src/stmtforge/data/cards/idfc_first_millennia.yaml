@@ -1,0 +1,72 @@
+id: idfc_first_millennia
+name: IDFC First Millennia Credit Card
+issuer: IDFC First Bank
+network: Visa
+annual_fee: 0
+joining_fee: 0
+
+excluded_categories:
+  - "Fuel"
+  - "EMI & Loans"
+  - "Cash Withdrawal"
+
+tags: ['rewards', 'lifetime-free', 'railway-lounge', 'online']
+
+categories:
+  "Food & Dining":
+    earn_rate: 0.0125     # 10 RP per ₹200 × ₹0.25/RP = 1.25%
+    raw: "10X reward points on dining"
+  "Travel":
+    earn_rate: 0.0125     # 10 RP per ₹200 × ₹0.25/RP = 1.25%
+    raw: "10X reward points on travel"
+  "Shopping":
+    earn_rate: 0.00375    # 3 RP per ₹200 × ₹0.25/RP = 0.375%
+    raw: "3X reward points on online shopping"
+  "Groceries":
+    earn_rate: 0.00375
+    raw: "3X reward points on groceries"
+  "Subscriptions":
+    earn_rate: 0.00375
+    raw: "3X reward points on OTT & subscriptions"
+  "Entertainment":
+    earn_rate: 0.00375
+    raw: "3X reward points on entertainment"
+  "Utilities":
+    earn_rate: 0.00125    # 1 RP per ₹200 × ₹0.25/RP = 0.125%
+    raw: "1X reward points on utilities, railways, FASTag"
+  "Health":
+    earn_rate: 0.00375
+    raw: "3X reward points on health spends"
+  "Others":
+    earn_rate: 0.00375
+    raw: "3X reward points on all other eligible spends"
+
+reward_currency: points
+reward_unit_value: 0.25   # 1 RP = ₹0.25
+
+benefits:
+  domestic_lounge_per_year: 0
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: true
+  zero_forex_markup: false
+
+benefit_notes: >
+  4 complimentary railway lounge visits per quarter (requires ₹20,000 spend in previous month to unlock).
+  No domestic or international airport lounge access.
+  1% fuel surcharge waiver on transactions between ₹200–₹5,000 (max ₹200/month).
+  Personal accident cover of ₹2 lakh; lost card liability cover of ₹25,000.
+  25% discount on movie tickets via District app (up to ₹100/month, requires ₹20,000 spend previous month).
+  Up to 20% off at 1,500+ restaurants.
+  Complimentary roadside assistance worth ₹1,399.
+  Reward points never expire.
+
+notes: >
+  IDFC First Millennia is a lifetime-free entry-level rewards card. Earn 10 RP per ₹200
+  on dining, travel, and international transactions; 3 RP per ₹200 on all other eligible
+  spends; 1 RP per ₹200 on utilities, insurance, railways, and FASTag recharges.
+  Spend ₹20,000+ per month to unlock 10X rewards across all categories and railway
+  lounge access. Reward points can be redeemed at ₹0.25/RP (redemption fee ₹99+GST).
+  Foreign currency markup: 3.5%. Good starter card for millennials with diverse spending.
+
+last_verified: "2026-05-24"
+source_url: "https://www.idfcfirst.bank.in/credit-card/millennia"

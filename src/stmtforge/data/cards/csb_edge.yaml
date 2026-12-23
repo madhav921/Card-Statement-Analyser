@@ -1,0 +1,69 @@
+id: csb_edge
+issuer: CSB Bank
+name: "CSB Bank EDGE Credit Card (Jupiter)"
+network: RuPay
+annual_fee: 0
+joining_fee: 0
+reward_currency: cashback
+reward_unit_value: 1.0
+
+categories:
+  "Payments & Transfers":
+    earn_rate: 0.01
+    raw: "1% cashback on all UPI transactions"
+    cap_monthly_inr: 500
+
+  "Food & Dining":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  "Shopping":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  "Groceries":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  "Transport":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  "Entertainment":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  "Utilities":
+    earn_rate: 0.01
+    raw: "1% cashback"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.005
+    raw: "0.5% cashback on all other spends"
+    cap_monthly_inr: null
+
+excluded_categories:
+  - "EMI & Loans"
+  - "Insurance"
+
+tags: ['cashback', 'upi', 'free']
+
+benefits:
+  domestic_lounge_per_year: 0
+  international_lounge_per_year: 0
+  fuel_surcharge_waiver: false
+  zero_forex_markup: false
+
+notes: >
+  Jupiter / CSB Bank EDGE card — lifetime free with basic 1% cashback.
+  Primarily useful for Jupiter app users. Low earn rate. Better alternatives exist
+  for dedicated cashback optimization.
+
+last_verified: "2026-05-01"
+source_url: "https://jupiter.money/products/credit-card"

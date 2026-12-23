@@ -1,0 +1,85 @@
+id: idfc_first_wealth
+issuer: IDFC First Bank
+name: "IDFC First Wealth Credit Card"
+network: Visa
+annual_fee: 0
+joining_fee: 0
+reward_currency: points
+reward_unit_value: 0.25
+
+categories:
+  "Shopping":
+    earn_rate: 0.0075
+    raw: "3X RP on online transactions"
+    cap_monthly_inr: null
+
+  "Food & Dining":
+    earn_rate: 0.0075
+    raw: "3X RP on dining"
+    cap_monthly_inr: null
+
+  "Groceries":
+    earn_rate: 0.0075
+    raw: "3X RP on grocery"
+    cap_monthly_inr: null
+
+  "Entertainment":
+    earn_rate: 0.0075
+    raw: "3X RP on entertainment"
+    cap_monthly_inr: null
+
+  "Travel":
+    earn_rate: 0.0075
+    raw: "3X RP on travel"
+    cap_monthly_inr: null
+
+  "Utilities":
+    earn_rate: 0.0075
+    raw: "3X RP on online utilities"
+    cap_monthly_inr: null
+
+  "Subscriptions":
+    earn_rate: 0.0075
+    raw: "3X RP on subscriptions"
+    cap_monthly_inr: null
+
+  "Transport":
+    earn_rate: 0.00375
+    raw: "1.5X RP on offline transport"
+    cap_monthly_inr: null
+
+  "Health":
+    earn_rate: 0.00375
+    raw: "1.5X RP"
+    cap_monthly_inr: null
+
+  Others:
+    earn_rate: 0.00375
+    raw: "1.5X RP on all offline spends"
+    cap_monthly_inr: null
+
+milestones:
+  - spend_threshold_inr: 300000
+    period_months: 12
+    bonus_value_inr: 2000
+    description: "Bonus rewards on ₹3L annual spend (IDFC promotional)"
+
+excluded_categories:
+  - "EMI & Loans"
+
+tags: ['cashback', 'travel', 'lounge', 'free']
+
+benefits:
+  domestic_lounge_per_year: 999
+  international_lounge_per_year: 4
+  fuel_surcharge_waiver: true
+  zero_forex_markup: true
+
+notes: >
+  LIFETIME FREE super-premium card. Unlimited domestic lounge access + 1 international
+  lounge per quarter. Zero forex markup — excellent for international transactions.
+  Earn rate same as Select but higher lounge access. Requires higher income eligibility
+  vs Select. Best for frequent flyers who want zero fees.
+
+last_verified: "2026-05-01"
+source_url: "https://www.idfcfirstbank.com/credit-card/wealth"
