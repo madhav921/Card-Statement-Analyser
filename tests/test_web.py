@@ -12,7 +12,7 @@ import pytest
 from starlette.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "tests" / "fixtures"), str(ROOT / "deploy" / "vercel")]
+sys.path.insert(0, str(ROOT / "tests" / "fixtures"))
 from make_statements import DECLARED_SPEND, make_bank_statement, make_pdf  # noqa: E402
 
 from stmtforge.web.app import create_app  # noqa: E402
@@ -119,15 +119,3 @@ def test_headers_and_files(page):
 def test_the_command_only_listens_on_this_computer():
     source = (ROOT / "src/stmtforge/web/run.py").read_text()
     assert 'host="127.0.0.1"' in source and "0.0.0.0" not in source
-
-
-@pytest.mark.skipif(not (ROOT / "deploy").exists(), reason="demo server only")
-def test_public_demo():
-    from hosted import build
-    demo = TestClient(build(), base_url="https://demo.example", follow_redirects=False)
-    assert demo.get("/api/info").json()["hosted"] is True
-    assert demo.get("/").headers["strict-transport-security"]
-    assert demo.get("/app").headers["location"] == "/" and "unregister" in demo.get("/sw.js").text
-    codes = [demo.post("/api/parse", json={}).status_code for _ in range(21)]
-    assert codes[0] == 400 and codes[-1] == 429
-    assert demo.post("/api/parse", json={}, headers={"x-forwarded-for": "198.51.100.7"}).status_code == 400
