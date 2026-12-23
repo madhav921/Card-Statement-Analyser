@@ -1,0 +1,19 @@
+name: demo
+# Checks that the public demo is up and reads the sample statements correctly.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    environment: {name: demo, url: "https://stmtforge.vercel.app"}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: python3 tests/check_demo.py https://stmtforge.vercel.app

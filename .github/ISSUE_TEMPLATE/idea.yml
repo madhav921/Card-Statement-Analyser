@@ -1,0 +1,8 @@
+name: Idea or new bank
+description: Suggest a bank, a card or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: {label: "What would you like?", description: "For a new bank, describe the statement's layout in words. Do not attach a real statement."}
+    validations: {required: true}

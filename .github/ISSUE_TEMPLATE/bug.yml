@@ -1,0 +1,24 @@
+name: Something went wrong
+description: A statement was read incorrectly, or something did not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Do not attach a statement or copy transactions from one.** Issues are public."
+  - type: input
+    id: bank
+    attributes: {label: Bank and card, placeholder: "HDFC Millennia"}
+  - type: textarea
+    id: what
+    attributes: {label: "What happened?", description: "What you expected, and what you saw. Leave out names, card numbers and amounts."}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: Version, description: "Run stmtforge with --version", placeholder: "2.0.0"}
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Privacy
+      options:
+        - label: This report contains no statement, card number or personal details
+          required: true

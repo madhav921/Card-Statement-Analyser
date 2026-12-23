@@ -55,6 +55,7 @@ stmtforge-mcp = "stmtforge.mcp.cli:main"
 [project.urls]
 Homepage = "https://stmtforge.vercel.app"
 Source = "https://github.com/madhav921/Card-Statement-Analyser"
+Changelog = "https://github.com/madhav921/Card-Statement-Analyser/blob/main/CHANGELOG.md"
 Issues = "https://github.com/madhav921/Card-Statement-Analyser/issues"
 
 [tool.setuptools.packages.find]
